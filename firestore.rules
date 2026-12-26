@@ -31,7 +31,8 @@ service cloud.firestore {
     //
     // courses/{courseId}/helpBoard/{questionId}
     //   uid, nickname, avatar, accentColor, text, createdAt
-    //   optional title, topic, week, updatedAt
+    //   optional title, topic, week, courseTag, updatedAt
+    //   courseTag: general | course-1 | course-2 | course-3 | course-4 | course-5
     //
     // courses/{courseId}/helpBoard/{questionId}/replies/{replyId}
     //   uid, nickname, avatar, accentColor, text, createdAt
@@ -238,7 +239,7 @@ service cloud.firestore {
 
     function isValidHelpQuestion() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'title', 'topic', 'week', 'text', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'title', 'topic', 'week', 'courseTag', 'text', 'createdAt', 'updatedAt'])
         && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.uid.size() >= 1
@@ -250,6 +251,7 @@ service cloud.firestore {
         && validOptionalTitle()
         && validOptionalTag('topic')
         && validOptionalTag('week')
+        && validOptionalCourseTag()
         && request.resource.data.createdAt is timestamp
         && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
     }
