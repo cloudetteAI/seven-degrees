@@ -4,15 +4,17 @@
   var data = window.COURSE_DATA;
   var started = false;
 
-  var NAV = [
-    { id: "plan", label: "Plan" },
-    { id: "help", label: "Chat Room" },
-    { id: "courses", label: "Courses" },
-    { id: "quiz", label: "Quiz" },
-    { id: "cards", label: "Cards" },
-    { id: "domains", label: "Domains" },
-    { id: "board", label: "Board" },
-    { id: "links", label: "Links" }
+  var NAV = (root.HubPages && root.HubPages.PAGES) || [
+    { id: "overview", hash: "overview", label: "Overview" },
+    { id: "help", hash: "chat-room", label: "Chat Room" },
+    { id: "courses", hash: "courses", label: "Courses" },
+    { id: "pretest", hash: "pretest", label: "Pre-Test" },
+    { id: "plan", hash: "plan", label: "Plan" },
+    { id: "cards", hash: "flashcards", label: "Flashcards" },
+    { id: "quiz", hash: "quiz", label: "Quiz" },
+    { id: "domains", hash: "domains", label: "Domains" },
+    { id: "board", hash: "board", label: "Board" },
+    { id: "links", hash: "links", label: "Links" }
   ];
 
   var QUIZ_FILTERS = [
@@ -58,7 +60,7 @@
   };
 
   var ui = {
-    view: "plan",
+    view: "overview",
     weekId: data.weeks[0].id,
     domainId: data.domains[0].id,
     quizFilter: "all",
@@ -333,6 +335,48 @@
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   }
 
+  function pageFromHash(hash) {
+    if (root.HubPages && typeof root.HubPages.pageFromHash === "function") {
+      return root.HubPages.pageFromHash(hash);
+    }
+    return null;
+  }
+
+  function hashForPage(view) {
+    if (root.HubPages && typeof root.HubPages.hashForPage === "function") {
+      return root.HubPages.hashForPage(view);
+    }
+    return view === "help" ? "chat-room" : (view === "cards" ? "flashcards" : view);
+  }
+
+  function knownView(view) {
+    return NAV.some(function (item) { return item.id === view; }) ? view : "overview";
+  }
+
+  function updateQuizHeadings() {
+    var title = document.getElementById("quiz-view-title");
+    var copy = document.getElementById("quiz-view-copy");
+    if (title) {
+      title.textContent = ui.pretestMode ? "Study Group Practice Pre-Test" : "Study-group quiz";
+    }
+    if (copy) {
+      copy.textContent = ui.pretestMode
+        ? "A 20-minute practice set scored in your browser. This is not an official Google exam."
+        : "Practice questions for this study group. These are not official Google exam questions.";
+    }
+  }
+
+  function writePageHash(view, mode) {
+    if (!root.StudyPlatform || typeof root.StudyPlatform.isHubVisible !== "function" || !root.StudyPlatform.isHubVisible()) {
+      return;
+    }
+    var hash = "#" + hashForPage(view);
+    if (window.location.hash === hash) return;
+    var url = window.location.pathname + window.location.search + hash;
+    if (mode === "replace") window.history.replaceState({ hubPage: view }, document.title, url);
+    else window.history.pushState({ hubPage: view }, document.title, url);
+  }
+
   function renderNav() {
     var nav = els.hubNav;
     if (!nav) return;
@@ -360,20 +404,24 @@
     syncStickyHeaderOffset();
   }
 
-  function showView(view, shouldScroll) {
-    ui.view = view;
-    NAV.forEach(function (item) {
-      var section = document.getElementById("view-" + item.id);
-      if (section) section.classList.toggle("hidden", item.id !== view);
+  function showView(view, shouldScroll, options) {
+    var opts = options || {};
+    var nextView = knownView(view);
+    ui.view = nextView;
+    if (nextView === "pretest") ui.pretestMode = true;
+    if (nextView === "quiz") ui.pretestMode = false;
+    document.querySelectorAll("[data-hub-page]").forEach(function (section) {
+      var pages = String(section.getAttribute("data-hub-page") || "").split(/\s+/);
+      section.classList.toggle("hidden", pages.indexOf(nextView) === -1);
     });
+    updateQuizHeadings();
+    if (nextView === "quiz" || nextView === "pretest") renderQuiz();
     renderNav();
     if (root.StudyPlatform && typeof root.StudyPlatform.onViewChange === "function") {
-      root.StudyPlatform.onViewChange(view);
+      root.StudyPlatform.onViewChange(nextView);
     }
-    if (shouldScroll) {
-      var active = document.getElementById("view-" + view);
-      if (active) scrollSectionIntoView(active);
-    }
+    if (opts.updateHash !== false) writePageHash(nextView, opts.replaceHash ? "replace" : "push");
+    if (shouldScroll) window.scrollTo(0, 0);
   }
 
   function renderProgress() {
@@ -1090,7 +1138,7 @@
     ui.quizChoice = null;
     ui.retryMode = false;
     renderQuiz();
-    showView("quiz", true);
+    showView("pretest", true);
   }
 
   function renderAll() {
@@ -1120,11 +1168,17 @@
     var action = target.getAttribute("data-action");
 
     if (action === "view") {
-      if (target.getAttribute("data-view") === "quiz") {
+      var nextNav = target.getAttribute("data-view");
+      if (nextNav === "quiz") {
         ui.pretestMode = false;
+        ui.retryMode = false;
         renderQuiz();
       }
-      showView(target.getAttribute("data-view"), true);
+      if (nextNav === "pretest") {
+        startPretest();
+        return;
+      }
+      showView(nextNav, true);
       return;
     }
     if (action === "week") {
@@ -1191,7 +1245,7 @@
         ui.retryMode = false;
         renderQuiz();
       }
-      showView(nextView, true);
+      showView(nextView === "cards" ? "cards" : nextView, true);
       return;
     }
     if (action === "quiz-filter") {
@@ -1374,6 +1428,26 @@
         if (event.key === "Escape" && !els.resetDialog.hidden) closeReset();
       });
       window.addEventListener("resize", syncStickyHeaderOffset);
+      window.addEventListener("hashchange", function () {
+        if (!started) return;
+        if (root.HubPages && root.HubPages.isIgnorableHash(window.location.hash)) return;
+        if (root.HubPages && root.HubPages.isLandingHash(window.location.hash)) return;
+        var hashedPage = pageFromHash(window.location.hash);
+        if (!hashedPage) return;
+        if (root.StudyPlatform && typeof root.StudyPlatform.isHubVisible === "function" && !root.StudyPlatform.isHubVisible()) {
+          return;
+        }
+        showView(hashedPage, true, { updateHash: false });
+      });
+      window.addEventListener("popstate", function () {
+        if (!started) return;
+        var hashedPage = pageFromHash(window.location.hash);
+        if (!hashedPage) return;
+        if (root.StudyPlatform && typeof root.StudyPlatform.isHubVisible === "function" && !root.StudyPlatform.isHubVisible()) {
+          return;
+        }
+        showView(hashedPage, true, { updateHash: false });
+      });
       if (root.DrawerSwipe && typeof root.DrawerSwipe.bindHubDrawers === "function") {
         root.DrawerSwipe.bindHubDrawers();
       }
@@ -1381,6 +1455,8 @@
     }
     ui.weekId = data.weeks[0].id;
     ui.domainId = data.domains[0].id;
+    var hashedPage = pageFromHash(window.location.hash);
+    if (hashedPage) ui.view = hashedPage;
     renderAll();
   }
 
@@ -1401,9 +1477,14 @@
     startPretest: function () {
       if (started) startPretest();
     },
-    showView: function (view) {
-      if (started) showView(view, true);
+    showView: function (view, options) {
+      if (started) showView(view, true, options);
     },
+    currentView: function () {
+      return ui.view;
+    },
+    pageFromHash: pageFromHash,
+    hashForPage: hashForPage,
     applyPace: function () {
       if (root.StudyPace && root.StudyPace.apply) root.StudyPace.apply();
       if (!data.weeks.filter(function (week) { return week.id === ui.weekId; }).length) {

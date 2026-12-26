@@ -59,6 +59,13 @@
     isModerator: false,
     commentCourseTag: "general",
     commentFilter: "all",
+    helpCourseFilter: "all",
+    helpSort: "newest",
+    helpSearch: "",
+    helpUnanswered: false,
+    helpComposerCourse: "course-1",
+    helpCourseManual: false,
+    helpComposerTyping: false,
     replyOpenId: null,
     cyborgStudio: {
       image: null,
@@ -335,6 +342,100 @@
     var tag = sanitizeCourseTag(value);
     var found = COURSE_TAGS.filter(function (item) { return item.id === tag; })[0];
     return found ? found.label : "General";
+  }
+
+  function hubPages() {
+    return root.HubPages || null;
+  }
+
+  function skillsCourses() {
+    var data = courseData();
+    return (data && data.courses) || [];
+  }
+
+  function helpCourseOptionLabel(tag) {
+    if (tag === "general") return "General question";
+    var course = skillsCourses().filter(function (item) { return item.id === tag; })[0];
+    if (!course) return courseTagLabel(tag);
+    return "Course " + course.number + " · " + course.title;
+  }
+
+  function currentHelpCourseTag() {
+    var pages = hubPages();
+    var progress = state.progressByCourse[state.courseId] || readLocalProgress(state.courseId);
+    if (pages && typeof pages.defaultCourseTag === "function") {
+      return pages.defaultCourseTag(progress, skillsCourses());
+    }
+    var summary = summarizeProgress(progress);
+    return summary.currentCourse === "done" ? "general" : sanitizeCourseTag(summary.currentCourse);
+  }
+
+  function inferHelpCourseTag(question) {
+    var pages = hubPages();
+    if (pages && typeof pages.inferCourseTag === "function") return pages.inferCourseTag(question);
+    if (question && question.courseTag) return sanitizeCourseTag(question.courseTag);
+    return "general";
+  }
+
+  function helpComposerIsTyping() {
+    var title = ((document.getElementById("help-title") || {}).value || "").trim();
+    var text = ((document.getElementById("help-text") || {}).value || "").trim();
+    return Boolean(title || text);
+  }
+
+  function fillHelpCourseSelect(select, selected, includeAll) {
+    if (!select) return;
+    while (select.firstChild) select.removeChild(select.firstChild);
+    if (includeAll) {
+      select.appendChild(el("option", { value: "all", text: "All" }));
+    }
+    COURSE_TAGS.forEach(function (item) {
+      var label = includeAll
+        ? (item.id === "general" ? "General" : item.label)
+        : helpCourseOptionLabel(item.id);
+      select.appendChild(el("option", { value: item.id, text: label }));
+    });
+    select.value = selected;
+  }
+
+  function syncHelpComposerCourse(force) {
+    var pages = hubPages();
+    var typing = helpComposerIsTyping();
+    state.helpComposerTyping = typing;
+    var allow = force === true || !pages || pages.shouldPrefillCourse({
+      manualChoice: state.helpCourseManual,
+      typing: typing
+    });
+    if (!allow) return;
+    state.helpComposerCourse = currentHelpCourseTag();
+    var select = document.getElementById("help-course");
+    if (select) {
+      fillHelpCourseSelect(select, state.helpComposerCourse, false);
+    }
+  }
+
+  function renderHelpToolbar() {
+    var toolbar = document.getElementById("help-toolbar");
+    if (!toolbar) return;
+    toolbar.hidden = !state.session;
+    var filter = document.getElementById("help-course-filter");
+    var sort = document.getElementById("help-sort");
+    var search = document.getElementById("help-search");
+    var unanswered = document.getElementById("help-unanswered");
+    if (filter) fillHelpCourseSelect(filter, state.helpCourseFilter === "all" ? "all" : sanitizeCourseTag(state.helpCourseFilter), true);
+    if (filter && state.helpCourseFilter === "all") filter.value = "all";
+    if (sort) sort.value = state.helpSort || "newest";
+    if (search && search.value !== state.helpSearch) search.value = state.helpSearch || "";
+    if (unanswered) unanswered.setAttribute("aria-pressed", state.helpUnanswered ? "true" : "false");
+    syncHelpComposerCourse(false);
+  }
+
+  function resetHelpFilters() {
+    state.helpCourseFilter = "all";
+    state.helpSort = "newest";
+    state.helpSearch = "";
+    state.helpUnanswered = false;
+    renderHelpBoard();
   }
 
   function formatWhen(value) {
@@ -1280,11 +1381,13 @@
         prompt.textContent = SIGNED_OUT_HELP_PROMPT;
       }
       if (composer) composer.hidden = true;
+      renderHelpToolbar();
       renderHelpBoard();
       return;
     }
     if (prompt) prompt.hidden = true;
     if (composer) composer.hidden = !state.profileComplete;
+    renderHelpToolbar();
     var fb = firebase();
     try {
       var snap = await fb.firestoreMod.getDocs(
@@ -1293,9 +1396,11 @@
       var questions = [];
       for (var i = 0; i < snap.docs.length; i += 1) {
         var docSnap = snap.docs[i];
-        var item = mapFeedItem(docSnap.id, docSnap.data());
-        item.title = (docSnap.data() && docSnap.data().title) || "";
-        item.topic = (docSnap.data() && (docSnap.data().topic || docSnap.data().week)) || "";
+        var raw = docSnap.data() || {};
+        var item = mapFeedItem(docSnap.id, raw);
+        item.title = raw.title || "";
+        item.topic = raw.topic || raw.week || "";
+        item.courseTag = (hubPages() && hubPages().isCourseTag(raw.courseTag)) ? raw.courseTag : "";
         var replySnap = await fb.firestoreMod.getDocs(
           fb.firestoreMod.collection(fb.db, "courses", state.courseId, "helpBoard", docSnap.id, "replies")
         );
@@ -1326,15 +1431,40 @@
     var thread = document.getElementById("help-thread");
     if (!thread) return;
     while (thread.firstChild) thread.removeChild(thread.firstChild);
+    renderHelpToolbar();
     if (!state.session) return;
+    var pages = hubPages();
+    var visible = pages && typeof pages.visibleHelpPosts === "function"
+      ? pages.visibleHelpPosts(state.helpBoard, {
+        course: state.helpCourseFilter,
+        unanswered: state.helpUnanswered,
+        query: state.helpSearch,
+        sort: state.helpSort
+      })
+      : state.helpBoard;
     if (!state.helpBoard.length) {
       thread.appendChild(el("p", { className: "empty-state", text: "No questions yet. Ask the first one." }));
       return;
     }
-    state.helpBoard.forEach(function (question) {
+    if (!visible.length) {
+      var empty = el("div", { className: "empty-state help-empty" }, [
+        el("p", { text: "No questions match these filters." }),
+        el("button", {
+          type: "button",
+          className: "btn btn-ghost",
+          "data-platform": "reset-help-filters",
+          text: "Show all questions"
+        })
+      ]);
+      thread.appendChild(empty);
+      return;
+    }
+    visible.forEach(function (question) {
+      var courseTag = inferHelpCourseTag(question);
+      var badge = courseTag === "general" ? "General" : courseTagLabel(courseTag);
       var card = el("article", { className: "help-card" }, [
         memberLine(question),
-        question.topic ? el("span", { className: "help-tag", text: question.topic }) : null,
+        el("span", { className: "help-tag", text: badge }),
         question.title ? el("h3", { text: question.title }) : null,
         el("p", { text: question.body || question.text })
       ]);
@@ -1392,7 +1522,9 @@
     if (!requireReadyProfile()) return;
     var title = ((document.getElementById("help-title") || {}).value || "").trim().slice(0, 80);
     var text = ((document.getElementById("help-text") || {}).value || "").trim().slice(0, 2000);
-    var topic = ((document.getElementById("help-topic") || {}).value || "").trim().slice(0, 40);
+    var courseSelect = document.getElementById("help-course");
+    var courseTag = sanitizeCourseTag((courseSelect && courseSelect.value) || state.helpComposerCourse);
+    var topic = courseTag === "general" ? "General" : courseTagLabel(courseTag);
     if (!text) {
       setStatus("Write a short question first.");
       return;
@@ -1405,10 +1537,11 @@
       avatar: fields.avatar,
       accentColor: fields.accentColor,
       text: text,
+      courseTag: courseTag,
+      topic: topic,
       createdAt: fb.firestoreMod.serverTimestamp()
     };
     if (title) payload.title = title;
-    if (topic) payload.topic = topic;
     try {
       await fb.firestoreMod.addDoc(
         fb.firestoreMod.collection(fb.db, "courses", state.courseId, "helpBoard"),
@@ -1416,10 +1549,11 @@
       );
       var titleInput = document.getElementById("help-title");
       var textInput = document.getElementById("help-text");
-      var topicInput = document.getElementById("help-topic");
       if (titleInput) titleInput.value = "";
       if (textInput) textInput.value = "";
-      if (topicInput) topicInput.value = "";
+      state.helpCourseManual = false;
+      state.helpComposerTyping = false;
+      syncHelpComposerCourse(true);
       await loadHelpBoard();
     } catch (err) {
       setStatus("Question could not be posted.");
@@ -1615,9 +1749,12 @@
   }
 
   function openHubView(viewId) {
-    showHub();
+    showHub(viewId);
     if (root.CourseApp && root.CourseApp.showView) root.CourseApp.showView(viewId);
-    if (viewId === "help") loadHelpBoard();
+    if (viewId === "help") {
+      syncHelpComposerCourse(false);
+      loadHelpBoard();
+    }
     if (viewId === "board") loadGroupBoard();
   }
 
@@ -2031,13 +2168,21 @@
   }
 
   function focusCourseDiscussion(courseTag) {
-    state.commentFilter = sanitizeCourseTag(courseTag);
-    state.commentCourseTag = sanitizeCourseTag(courseTag);
-    if (state.view !== "hub") showHub();
-    setToolbarOpen(true);
-    renderToolbar();
-    var comments = document.getElementById("toolbar-comments");
-    if (comments) comments.scrollIntoView({ behavior: "smooth", block: "start" });
+    var tag = sanitizeCourseTag(courseTag);
+    state.commentFilter = tag;
+    state.commentCourseTag = tag;
+    state.helpCourseFilter = tag;
+    state.helpComposerCourse = tag;
+    state.helpCourseManual = true;
+    openHubView("help");
+    var select = document.getElementById("help-course");
+    if (select) {
+      fillHelpCourseSelect(select, tag, false);
+      select.value = tag;
+    }
+    var filter = document.getElementById("help-course-filter");
+    if (filter) filter.value = tag;
+    renderHelpBoard();
   }
 
   function setToolbarOpen(open) {
@@ -2081,9 +2226,9 @@
     if (action === "sign-google") startGoogleSignIn();
     if (action === "sign-out") signOut();
     if (action === "show-landing") showLanding();
-    if (action === "explore-course") showHub();
+    if (action === "explore-course") showHub("overview");
     if (action === "start-pretest") {
-      showHub();
+      showHub("pretest");
       if (root.CourseApp && root.CourseApp.startPretest) root.CourseApp.startPretest();
     }
     if (action === "open-help") openHubView("help");
@@ -2092,6 +2237,11 @@
     if (action === "close-profile") closeProfileDialog();
     if (action === "post-question") postQuestion();
     if (action === "post-reply") postReply(target.getAttribute("data-id"));
+    if (action === "toggle-help-unanswered") {
+      state.helpUnanswered = !state.helpUnanswered;
+      renderHelpBoard();
+    }
+    if (action === "reset-help-filters") resetHelpFilters();
     if (action === "board-filter") {
       state.boardFilter = target.getAttribute("data-filter") || "all";
       renderGroupBoard();
@@ -2264,10 +2414,31 @@
   }
 
   function hashView() {
-    var hash = (window.location.hash || "").replace(/^#/, "");
-    if (hash === "home" || hash === "landing") return "landing";
-    if (hash === "course" || hash === "hub") return "hub";
+    var hash = window.location.hash || "";
+    var pages = hubPages();
+    if (pages && pages.isIgnorableHash(hash)) {
+      return state.view === "hub" ? "hub" : (state.view === "landing" ? "landing" : null);
+    }
+    if ((pages && pages.isLandingHash(hash)) || hash === "#home" || hash === "#landing") return "landing";
+    if ((pages && pages.isHubHash(hash)) || hash === "#course" || hash === "#hub") return "hub";
     return null;
+  }
+
+  function currentHubPage() {
+    var pages = hubPages();
+    var fromHash = pages && pages.pageFromHash(window.location.hash);
+    if (fromHash) return fromHash;
+    if (root.CourseApp && typeof root.CourseApp.currentView === "function") {
+      return root.CourseApp.currentView() || "overview";
+    }
+    return "overview";
+  }
+
+  function writeLocationHash(hash, replace) {
+    if (window.location.hash === hash) return;
+    var url = window.location.pathname + window.location.search + hash;
+    if (replace) window.history.replaceState({ hub: hash }, document.title, url);
+    else window.history.pushState({ hub: hash }, document.title, url);
   }
 
   function resolveView() {
@@ -2297,11 +2468,9 @@
     renderProgressSidebar();
   }
 
-  function setHash(next) {
-    var hash = next === "landing" ? "#home" : "#course";
-    if (window.location.hash !== hash) {
-      window.history.replaceState({}, document.title, window.location.pathname + window.location.search + hash);
-    }
+  function setHash(next, page, replace) {
+    var hash = next === "landing" ? "#home" : ("#" + ((hubPages() && hubPages().hashForPage(page || currentHubPage())) || "overview"));
+    writeLocationHash(hash, replace === true);
   }
 
   function showLanding() {
@@ -2312,11 +2481,15 @@
     window.scrollTo(0, 0);
   }
 
-  function showHub() {
+  function showHub(page) {
     state.view = "hub";
     state.inviteOpen = false;
-    setHash("hub");
+    var nextPage = page || currentHubPage() || "overview";
+    setHash("hub", nextPage);
     applyView();
+    if (root.CourseApp && root.CourseApp.showView) {
+      root.CourseApp.showView(nextPage, { updateHash: false });
+    }
     window.scrollTo(0, 0);
   }
 
@@ -2377,6 +2550,49 @@
     });
   }
 
+  function applyHashRoute() {
+    var hash = window.location.hash || "";
+    var pages = hubPages();
+    if (pages && pages.isIgnorableHash(hash)) return;
+    var hashed = hashView();
+    if (!hashed) return;
+    state.view = hashed;
+    applyView();
+    if (hashed === "hub" && root.CourseApp && root.CourseApp.showView) {
+      var page = (pages && pages.pageFromHash(hash)) || "overview";
+      root.CourseApp.showView(page, { updateHash: false });
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function onHelpFieldEvent(event) {
+    var target = event.target;
+    if (!target || !target.id) return;
+    if (target.id === "help-course-filter") {
+      state.helpCourseFilter = target.value || "all";
+      renderHelpBoard();
+      return;
+    }
+    if (target.id === "help-sort") {
+      state.helpSort = target.value || "newest";
+      renderHelpBoard();
+      return;
+    }
+    if (target.id === "help-search") {
+      state.helpSearch = String(target.value || "").slice(0, 80);
+      renderHelpBoard();
+      return;
+    }
+    if (target.id === "help-course") {
+      state.helpComposerCourse = sanitizeCourseTag(target.value);
+      state.helpCourseManual = true;
+      return;
+    }
+    if (target.id === "help-title" || target.id === "help-text") {
+      state.helpComposerTyping = helpComposerIsTyping();
+    }
+  }
+
   async function boot() {
     state.profile = profileFromStore(readJson(LOCAL_PROFILE_KEY, defaultProfile()));
     await loadConfig();
@@ -2391,6 +2607,8 @@
       renderGroupBoard();
     }
     document.addEventListener("click", onPlatformClick);
+    document.addEventListener("change", onHelpFieldEvent);
+    document.addEventListener("input", onHelpFieldEvent);
     var nickInput = document.getElementById("profile-nickname");
     if (nickInput) nickInput.addEventListener("input", updateNicknameCounter);
     bindCyborgStudio();
@@ -2398,12 +2616,8 @@
       renderToolbar();
       renderProgressSidebar();
     });
-    window.addEventListener("hashchange", function () {
-      var hashed = hashView();
-      if (!hashed) return;
-      state.view = hashed;
-      applyView();
-    });
+    window.addEventListener("hashchange", applyHashRoute);
+    window.addEventListener("popstate", applyHashRoute);
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && state.inviteOpen) closeInvite();
       if (event.key === "Escape" && state.profileOpen && state.profileComplete) closeProfileDialog();
@@ -2419,6 +2633,13 @@
     if (root.CourseApp && typeof root.CourseApp.start === "function") {
       var course = root.StudyCatalog.get(state.courseId);
       root.CourseApp.start(course, loadLocalProgress(state.courseId));
+    }
+    if (state.view === "hub") {
+      var bootPage = (hubPages() && hubPages().pageFromHash(window.location.hash)) || "overview";
+      setHash("hub", bootPage, true);
+      if (root.CourseApp && root.CourseApp.showView) {
+        root.CourseApp.showView(bootPage, { updateHash: false });
+      }
     }
     if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") {
       root.StudyPace.syncCommit();
@@ -2439,8 +2660,12 @@
     isSignedIn: function () { return Boolean(state.session); },
     sessionEmail: sessionEmail,
     saveCommitment: saveCommitment,
+    isHubVisible: function () { return state.view === "hub"; },
     onViewChange: function (view) {
-      if (view === "help") loadHelpBoard();
+      if (view === "help") {
+        syncHelpComposerCourse(false);
+        loadHelpBoard();
+      }
       if (view === "board") loadGroupBoard();
     },
     onPaceChange: function () {
@@ -2458,6 +2683,7 @@
     },
     onProgressChange: function () {
       renderProgressSidebar();
+      syncHelpComposerCourse(false);
     },
     closeProgress: function () { setProgressOpen(false); },
     closeToolbar: function () { setToolbarOpen(false); },

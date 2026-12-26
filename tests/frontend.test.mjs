@@ -77,6 +77,7 @@ describe("AI Study Group Firebase frontend", () => {
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
+      "js/hub-pages.js",
       "js/main.js",
       "README.md"
     ].map(read).join("\n");
@@ -255,6 +256,7 @@ describe("AI Study Group Firebase frontend", () => {
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
+      "js/hub-pages.js",
       "js/main.js"
     ].forEach((file) => {
       const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
@@ -267,17 +269,18 @@ describe("AI Study Group Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261226b",
-      "js/redirect.js?v=20261226b",
-      "js/firebase-init.js?v=20261226b",
-      "js/cyborg-avatar.js?v=20261226b",
-      "js/drawer-swipe.js?v=20261226b",
-      "app.js?v=20261226b"
+      "styles.css?v=20261226c",
+      "js/redirect.js?v=20261226c",
+      "js/firebase-init.js?v=20261226c",
+      "js/cyborg-avatar.js?v=20261226c",
+      "js/drawer-swipe.js?v=20261226c",
+      "js/hub-pages.js?v=20261226c",
+      "app.js?v=20261226c"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261226b/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261226b/);
+    assert.match(privacy, /styles\.css\?v=20261226c/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261226c/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -310,5 +313,35 @@ describe("AI Study Group Firebase frontend", () => {
     assert.match(swipe, /CLOSE_RATIO: CLOSE_RATIO/);
     assert.match(read("js/platform.js"), /closeProgress/);
     assert.match(read("firestore.rules"), /helpBoard/);
+  });
+
+  it("gives each hub nav option its own page and upgrades Chat Room filters", () => {
+    const html = read("index.html");
+    const app = read("app.js");
+    const platform = read("js/platform.js");
+    const pages = read("js/hub-pages.js");
+    const rules = read("firestore.rules");
+    assert.match(html, /data-hub-page="overview"/);
+    assert.match(html, /data-hub-page="courses"/);
+    assert.match(html, /data-hub-page="help"/);
+    assert.match(html, /id="help-course-filter"/);
+    assert.match(html, /id="help-sort"/);
+    assert.match(html, /id="help-search"/);
+    assert.match(html, /id="help-unanswered"/);
+    assert.match(html, /id="help-course"/);
+    assert.match(html, /js\/hub-pages\.js/);
+    assert.match(pages, /hash: "chat-room"/);
+    assert.match(pages, /hash: "flashcards"/);
+    assert.match(pages, /hash: "overview"/);
+    assert.match(pages, /hash: "pretest"/);
+    assert.match(app, /aria-current/);
+    assert.match(app, /data-hub-page/);
+    assert.match(app, /window.scrollTo\(0, 0\)/);
+    assert.match(platform, /courseTag: courseTag/);
+    assert.match(platform, /focusCourseDiscussion/);
+    assert.match(platform, /openHubView\("help"\)/);
+    assert.match(rules, /'courseTag'/);
+    assert.match(rules, /validOptionalCourseTag\(\)/);
+    assert.match(rules, /optional title, topic, week, courseTag, updatedAt/);
   });
 });
