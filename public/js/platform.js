@@ -54,8 +54,8 @@
     saveTimer: null,
     view: "landing",
     userMenuOpen: false,
-    betaTesterOpen: false,
     betaTester: false,
+    betaSaving: false,
     betaToastTimer: null,
     inviteOpen: false,
     authBusy: false,
@@ -625,7 +625,7 @@
     state.profile = remote ? profileFromStore(remote) : localProfile;
     state.betaTester = Boolean(remote && remote.betaTester === true);
     persistLocalProfile();
-    renderBetaTesterSheet();
+    syncBetaTesterSwitch();
     if (remote && sanitizePace(remote.pace)) {
       restorePace(remote.pace);
     }
@@ -671,7 +671,7 @@
     state.profileComplete = false;
     state.profileOpen = false;
     state.betaTester = false;
-    state.betaTesterOpen = false;
+    state.betaSaving = false;
     state.isModerator = false;
     state.feed = { checkins: [], comments: [] };
     state.helpBoard = [];
@@ -1799,6 +1799,33 @@
     else openUserMenu();
   }
 
+  function betaTesterSwitchNode() {
+    var on = state.betaTester === true;
+    return el("div", {
+      className: "user-menu-beta",
+      "data-platform": "toggle-beta-tester"
+    }, [
+      el("span", {
+        className: "user-menu-beta-label",
+        id: "beta-tester-label",
+        text: "Beta tester"
+      }),
+      el("button", {
+        type: "button",
+        className: "beta-switch",
+        id: "beta-tester-toggle",
+        role: "switch",
+        "aria-checked": on ? "true" : "false",
+        "aria-labelledby": "beta-tester-label",
+        disabled: state.betaSaving === true
+      }, [
+        el("span", { className: "beta-switch-track", "aria-hidden": "true" }, [
+          el("span", { className: "beta-switch-knob" })
+        ])
+      ])
+    ]);
+  }
+
   function renderHeaderUserMenu(container) {
     var nickname = (state.profile && state.profile.nickname) || "Study";
     var wrap = el("div", { className: "user-menu", id: "user-menu" });
@@ -1816,34 +1843,29 @@
       el("span", { className: "auth-nickname", text: nickname }),
       el("span", { className: "user-chip-chevron", "aria-hidden": "true" })
     ]));
-    var menu = el("div", {
-      className: "user-menu-dropdown",
-      id: "user-menu-dropdown",
-      role: "menu",
-      "aria-label": "Account"
-    }, [
+    var menuItems = [
       el("button", {
         type: "button",
         className: "user-menu-item",
         role: "menuitem",
         "data-platform": "open-profile",
         text: "Edit profile"
-      }),
-      el("button", {
-        type: "button",
-        className: "user-menu-item user-menu-beta",
-        role: "menuitem",
-        "data-platform": "open-beta-tester",
-        text: "Register to be a beta tester"
-      }),
-      el("button", {
-        type: "button",
-        className: "user-menu-item",
-        role: "menuitem",
-        "data-platform": "sign-out",
-        text: "Sign out"
       })
-    ]);
+    ];
+    if (state.session) menuItems.push(betaTesterSwitchNode());
+    menuItems.push(el("button", {
+      type: "button",
+      className: "user-menu-item",
+      role: "menuitem",
+      "data-platform": "sign-out",
+      text: "Sign out"
+    }));
+    var menu = el("div", {
+      className: "user-menu-dropdown",
+      id: "user-menu-dropdown",
+      role: "menu",
+      "aria-label": "Account"
+    }, menuItems);
     menu.hidden = !state.userMenuOpen;
     wrap.appendChild(menu);
     container.appendChild(wrap);
@@ -2303,33 +2325,18 @@
     }, 3200);
   }
 
-  function renderBetaTesterSheet() {
-    var dialog = document.getElementById("beta-tester-dialog");
-    var signedOut = document.getElementById("beta-tester-signed-out");
-    var signedIn = document.getElementById("beta-tester-signed-in");
+  function syncBetaTesterSwitch() {
     var toggle = document.getElementById("beta-tester-toggle");
-    if (dialog) dialog.hidden = !state.betaTesterOpen;
-    if (signedOut) signedOut.hidden = Boolean(state.session);
-    if (signedIn) signedIn.hidden = !state.session;
-    if (toggle) {
-      toggle.checked = state.betaTester === true;
-      toggle.disabled = !state.session || !state.profileComplete;
-    }
+    if (!toggle) return;
+    var on = state.betaTester === true;
+    toggle.setAttribute("aria-checked", on ? "true" : "false");
+    toggle.disabled = state.betaSaving === true;
   }
 
-  function openBetaTester() {
-    closeUserMenu(false);
-    state.betaTesterOpen = true;
-    renderBetaTesterSheet();
-    var focusTarget = state.session
-      ? document.getElementById("beta-tester-toggle")
-      : document.getElementById("beta-tester-signin");
-    if (focusTarget) focusTarget.focus();
-  }
-
-  function closeBetaTester() {
-    state.betaTesterOpen = false;
-    renderBetaTesterSheet();
+  function setBetaTesterSwitch(on) {
+    var toggle = document.getElementById("beta-tester-toggle");
+    if (!toggle) return;
+    toggle.setAttribute("aria-checked", on ? "true" : "false");
   }
 
   async function saveBetaTester(nextValue) {
@@ -2337,17 +2344,20 @@
     var ref = userDocRef();
     if (!state.session) {
       showBetaToast("Sign in with Google to register as a beta tester.");
-      return;
+      syncBetaTesterSwitch();
+      return false;
     }
     if (!state.profileComplete) {
       showBetaToast("Save your display name before joining the beta list.");
+      closeUserMenu(false);
       openProfileDialog(true);
-      return;
+      syncBetaTesterSwitch();
+      return false;
     }
     if (!fb || !ref) {
       showBetaToast("Beta tester signup is unavailable right now.");
-      renderBetaTesterSheet();
-      return;
+      syncBetaTesterSwitch();
+      return false;
     }
     var payload = nextValue
       ? { betaTester: true, betaTesterSince: fb.firestoreMod.serverTimestamp() }
@@ -2355,14 +2365,28 @@
     try {
       await fb.firestoreMod.updateDoc(ref, payload);
       state.betaTester = nextValue === true;
-      renderBetaTesterSheet();
+      syncBetaTesterSwitch();
       showBetaToast(nextValue
         ? "You're on the beta tester list. You can turn this off anytime."
         : "Beta tester contact is off.");
+      return true;
     } catch (err) {
-      renderBetaTesterSheet();
+      syncBetaTesterSwitch();
       showBetaToast("Could not save your beta tester choice.");
+      return false;
     }
+  }
+
+  async function toggleBetaTester() {
+    if (state.betaSaving) return;
+    var next = !(state.betaTester === true);
+    state.betaSaving = true;
+    setBetaTesterSwitch(next);
+    var toggle = document.getElementById("beta-tester-toggle");
+    if (toggle) toggle.disabled = true;
+    await saveBetaTester(next);
+    state.betaSaving = false;
+    syncBetaTesterSwitch();
   }
 
   async function onPlatformClick(event) {
@@ -2403,12 +2427,8 @@
       deleteHelpReply(target.getAttribute("data-id"), target.getAttribute("data-reply"));
     }
     if (action === "delete-board") deleteBoardMember(target.getAttribute("data-id"));
-    if (action === "open-beta-tester") {
-      openBetaTester();
-      return;
-    }
-    if (action === "close-beta-tester") {
-      closeBetaTester();
+    if (action === "toggle-beta-tester") {
+      toggleBetaTester();
       return;
     }
     if (action === "sign-google") startGoogleSignIn();
@@ -2694,7 +2714,7 @@
       : (manage ? "AI Study Hub (Beta) · Group Management" : (groups || groupDetail ? "AI Study Hub (Beta) · Study groups" : "AI Study Hub (Beta) · Hub"));
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
-    renderBetaTesterSheet();
+    syncBetaTesterSwitch();
     renderProfileDialog();
     renderProgressSidebar();
     if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderChrome === "function") {
@@ -2909,18 +2929,6 @@
     document.addEventListener("click", onPlatformClick);
     document.addEventListener("change", onHelpFieldEvent);
     document.addEventListener("input", onHelpFieldEvent);
-    var betaToggle = document.getElementById("beta-tester-toggle");
-    if (betaToggle) {
-      betaToggle.addEventListener("change", function () {
-        saveBetaTester(betaToggle.checked === true);
-      });
-    }
-    var betaDialog = document.getElementById("beta-tester-dialog");
-    if (betaDialog) {
-      betaDialog.addEventListener("click", function (event) {
-        if (event.target === betaDialog) closeBetaTester();
-      });
-    }
     var nickInput = document.getElementById("profile-nickname");
     if (nickInput) nickInput.addEventListener("input", updateNicknameCounter);
     bindCyborgStudio();
@@ -2935,10 +2943,6 @@
         closeUserMenu(true);
         return;
       }
-      if (event.key === "Escape" && state.betaTesterOpen) {
-        closeBetaTester();
-        return;
-      }
       if (event.key === "Escape" && state.inviteOpen) closeInvite();
       if (event.key === "Escape" && state.profileOpen && state.profileComplete) closeProfileDialog();
       if (event.key === "Escape" && state.progressOpen) setProgressOpen(false);
@@ -2949,7 +2953,7 @@
         return;
       }
       if (state.userMenuOpen && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-        var items = Array.prototype.slice.call(document.querySelectorAll("#user-menu-dropdown [role='menuitem']"));
+        var items = Array.prototype.slice.call(document.querySelectorAll("#user-menu-dropdown [role='menuitem'], #user-menu-dropdown [role='switch']"));
         if (!items.length) return;
         event.preventDefault();
         var index = items.indexOf(document.activeElement);
