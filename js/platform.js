@@ -54,6 +54,9 @@
     saveTimer: null,
     view: "landing",
     userMenuOpen: false,
+    betaTesterOpen: false,
+    betaTester: false,
+    betaToastTimer: null,
     inviteOpen: false,
     authBusy: false,
     isModerator: false,
@@ -596,7 +599,7 @@
       pace: currentPaceId(),
       progress: progress,
       updatedAt: fb.firestoreMod.serverTimestamp()
-    });
+    }, { merge: true });
     await writeBoardDoc();
   }
 
@@ -620,7 +623,9 @@
 
     state.profileComplete = Boolean(remote && nicknameIsValid(remote.nickname) && remote.avatar);
     state.profile = remote ? profileFromStore(remote) : localProfile;
+    state.betaTester = Boolean(remote && remote.betaTester === true);
     persistLocalProfile();
+    renderBetaTesterSheet();
     if (remote && sanitizePace(remote.pace)) {
       restorePace(remote.pace);
     }
@@ -665,6 +670,8 @@
     state.session = null;
     state.profileComplete = false;
     state.profileOpen = false;
+    state.betaTester = false;
+    state.betaTesterOpen = false;
     state.isModerator = false;
     state.feed = { checkins: [], comments: [] };
     state.helpBoard = [];
@@ -1824,6 +1831,13 @@
       }),
       el("button", {
         type: "button",
+        className: "user-menu-item user-menu-beta",
+        role: "menuitem",
+        "data-platform": "open-beta-tester",
+        text: "Register to be a beta tester"
+      }),
+      el("button", {
+        type: "button",
         className: "user-menu-item",
         role: "menuitem",
         "data-platform": "sign-out",
@@ -2278,6 +2292,79 @@
     renderToolbar();
   }
 
+  function showBetaToast(message) {
+    var toast = document.getElementById("beta-toast");
+    if (!toast) return;
+    toast.hidden = false;
+    toast.textContent = message || "";
+    if (state.betaToastTimer) clearTimeout(state.betaToastTimer);
+    state.betaToastTimer = setTimeout(function () {
+      toast.hidden = true;
+    }, 3200);
+  }
+
+  function renderBetaTesterSheet() {
+    var dialog = document.getElementById("beta-tester-dialog");
+    var signedOut = document.getElementById("beta-tester-signed-out");
+    var signedIn = document.getElementById("beta-tester-signed-in");
+    var toggle = document.getElementById("beta-tester-toggle");
+    if (dialog) dialog.hidden = !state.betaTesterOpen;
+    if (signedOut) signedOut.hidden = Boolean(state.session);
+    if (signedIn) signedIn.hidden = !state.session;
+    if (toggle) {
+      toggle.checked = state.betaTester === true;
+      toggle.disabled = !state.session || !state.profileComplete;
+    }
+  }
+
+  function openBetaTester() {
+    closeUserMenu(false);
+    state.betaTesterOpen = true;
+    renderBetaTesterSheet();
+    var focusTarget = state.session
+      ? document.getElementById("beta-tester-toggle")
+      : document.getElementById("beta-tester-signin");
+    if (focusTarget) focusTarget.focus();
+  }
+
+  function closeBetaTester() {
+    state.betaTesterOpen = false;
+    renderBetaTesterSheet();
+  }
+
+  async function saveBetaTester(nextValue) {
+    var fb = firebase();
+    var ref = userDocRef();
+    if (!state.session) {
+      showBetaToast("Sign in with Google to register as a beta tester.");
+      return;
+    }
+    if (!state.profileComplete) {
+      showBetaToast("Save your display name before joining the beta list.");
+      openProfileDialog(true);
+      return;
+    }
+    if (!fb || !ref) {
+      showBetaToast("Beta tester signup is unavailable right now.");
+      renderBetaTesterSheet();
+      return;
+    }
+    var payload = nextValue
+      ? { betaTester: true, betaTesterSince: fb.firestoreMod.serverTimestamp() }
+      : { betaTester: false, betaTesterOptOutAt: fb.firestoreMod.serverTimestamp() };
+    try {
+      await fb.firestoreMod.updateDoc(ref, payload);
+      state.betaTester = nextValue === true;
+      renderBetaTesterSheet();
+      showBetaToast(nextValue
+        ? "You're on the beta tester list. You can turn this off anytime."
+        : "Beta tester contact is off.");
+    } catch (err) {
+      renderBetaTesterSheet();
+      showBetaToast("Could not save your beta tester choice.");
+    }
+  }
+
   async function onPlatformClick(event) {
     var menuRoot = document.getElementById("user-menu");
     if (state.userMenuOpen && menuRoot && !menuRoot.contains(event.target)) closeUserMenu(false);
@@ -2316,6 +2403,14 @@
       deleteHelpReply(target.getAttribute("data-id"), target.getAttribute("data-reply"));
     }
     if (action === "delete-board") deleteBoardMember(target.getAttribute("data-id"));
+    if (action === "open-beta-tester") {
+      openBetaTester();
+      return;
+    }
+    if (action === "close-beta-tester") {
+      closeBetaTester();
+      return;
+    }
     if (action === "sign-google") startGoogleSignIn();
     if (action === "sign-out") {
       closeUserMenu(false);
@@ -2599,6 +2694,7 @@
       : (manage ? "AI Study Hub (Beta) · Group Management" : (groups || groupDetail ? "AI Study Hub (Beta) · Study groups" : "AI Study Hub (Beta) · Hub"));
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
+    renderBetaTesterSheet();
     renderProfileDialog();
     renderProgressSidebar();
     if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderChrome === "function") {
@@ -2813,6 +2909,18 @@
     document.addEventListener("click", onPlatformClick);
     document.addEventListener("change", onHelpFieldEvent);
     document.addEventListener("input", onHelpFieldEvent);
+    var betaToggle = document.getElementById("beta-tester-toggle");
+    if (betaToggle) {
+      betaToggle.addEventListener("change", function () {
+        saveBetaTester(betaToggle.checked === true);
+      });
+    }
+    var betaDialog = document.getElementById("beta-tester-dialog");
+    if (betaDialog) {
+      betaDialog.addEventListener("click", function (event) {
+        if (event.target === betaDialog) closeBetaTester();
+      });
+    }
     var nickInput = document.getElementById("profile-nickname");
     if (nickInput) nickInput.addEventListener("input", updateNicknameCounter);
     bindCyborgStudio();
@@ -2825,6 +2933,10 @@
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && state.userMenuOpen) {
         closeUserMenu(true);
+        return;
+      }
+      if (event.key === "Escape" && state.betaTesterOpen) {
+        closeBetaTester();
         return;
       }
       if (event.key === "Escape" && state.inviteOpen) closeInvite();

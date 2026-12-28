@@ -84,7 +84,7 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(rules, /function validPace\(value\)/);
     assert.match(rules, /value in \['2-week', '4-week'\]/);
     assert.match(rules, /validOptionalPace\(\)/);
-    assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt'\]\)/);
+    assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt'\]\)/);
   });
 
   it("keeps the moderator email out of public HTML, CSS, and JS", () => {
@@ -315,21 +315,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228i",
-      "js/redirect.js?v=20261228i",
-      "js/firebase-init.js?v=20261228i",
-      "js/cyborg-avatar.js?v=20261228i",
-      "js/drawer-swipe.js?v=20261228i",
-      "js/hub-pages.js?v=20261228i",
-      "js/cert-catalog.js?v=20261228i",
-      "js/groups.js?v=20261228i",
-      "js/groups-ui.js?v=20261228i",
-      "app.js?v=20261228i"
+      "styles.css?v=20261228j",
+      "js/redirect.js?v=20261228j",
+      "js/firebase-init.js?v=20261228j",
+      "js/cyborg-avatar.js?v=20261228j",
+      "js/drawer-swipe.js?v=20261228j",
+      "js/hub-pages.js?v=20261228j",
+      "js/cert-catalog.js?v=20261228j",
+      "js/groups.js?v=20261228j",
+      "js/groups-ui.js?v=20261228j",
+      "app.js?v=20261228j"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228i/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228i/);
+    assert.match(privacy, /styles\.css\?v=20261228j/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228j/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );

@@ -12,6 +12,9 @@ service cloud.firestore {
     //   progress: map of course progress
     //   pace: optional "2-week" | "4-week"
     //   updatedAt: timestamp
+    //   betaTester: optional bool
+    //   betaTesterSince: optional timestamp, required when opting in
+    //   betaTesterOptOutAt: optional timestamp, required when opting out
     //   NEVER email, legal name, or other IdP profile fields
     //
     // courses/{courseId}/weeks/{weekId}/checkins/{docId}
@@ -366,14 +369,59 @@ service cloud.firestore {
           && request.resource.data.title.size() <= 80);
     }
 
+    function unchangedOrRequestTime(field) {
+      return !(field in request.resource.data)
+        || request.resource.data[field] == request.time
+        || (
+          resource != null
+          && field in resource.data
+          && request.resource.data[field] == resource.data[field]
+        );
+    }
+
+    function validOptionalBetaFields() {
+      return (!('betaTester' in request.resource.data) || request.resource.data.betaTester is bool)
+        && (!('betaTesterSince' in request.resource.data) || request.resource.data.betaTesterSince is timestamp)
+        && (!('betaTesterOptOutAt' in request.resource.data) || request.resource.data.betaTesterOptOutAt is timestamp)
+        && unchangedOrRequestTime('betaTesterSince')
+        && unchangedOrRequestTime('betaTesterOptOutAt')
+        && (
+          !('betaTester' in request.resource.data)
+          || request.resource.data.betaTester != true
+          || (
+            'betaTesterSince' in request.resource.data
+            && (
+              request.resource.data.betaTesterSince == request.time
+              || (
+                resource != null
+                && resource.data.betaTester == true
+                && request.resource.data.betaTesterSince == resource.data.betaTesterSince
+              )
+            )
+          )
+        )
+        && (
+          !('betaTester' in request.resource.data)
+          || request.resource.data.betaTester != false
+          || !('betaTesterOptOutAt' in request.resource.data)
+          || request.resource.data.betaTesterOptOutAt == request.time
+          || (
+            resource != null
+            && resource.data.betaTester == false
+            && request.resource.data.betaTesterOptOutAt == resource.data.betaTesterOptOutAt
+          )
+        );
+    }
+
     function isValidUser() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt'])
         && request.resource.data.keys().hasAll(['nickname', 'avatar', 'accentColor', 'progress', 'updatedAt'])
         && validNickname(request.resource.data.nickname)
         && validAvatar(request.resource.data.avatar)
         && validAccent(request.resource.data.accentColor)
         && validOptionalPace()
+        && validOptionalBetaFields()
         && request.resource.data.progress is map
         && request.resource.data.progress.size() <= 12
         && request.resource.data.updatedAt is timestamp;

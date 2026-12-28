@@ -12,40 +12,43 @@
   <meta property="og:description" content="Study Google Cloud Generative AI Leader together with the AI Study Group.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261228i">
-  <script src="js/redirect.js?v=20261228i"></script>
-  <script type="module" src="js/firebase-init.js?v=20261228i"></script>
-  <script src="js/catalog.js?v=20261228i" defer></script>
-  <script src="js/cert-catalog.js?v=20261228i" defer></script>
-  <script src="js/course-genai-leader.js?v=20261228i" defer></script>
-  <script src="js/pace.js?v=20261228i" defer></script>
-  <script src="js/pretest.js?v=20261228i" defer></script>
-  <script src="js/groups.js?v=20261228i" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261228i" defer></script>
-  <script src="js/drawer-swipe.js?v=20261228i" defer></script>
-  <script src="js/hub-pages.js?v=20261228i" defer></script>
-  <script src="app.js?v=20261228i" defer></script>
-  <script src="js/platform.js?v=20261228i" defer></script>
-  <script src="js/groups-ui.js?v=20261228i" defer></script>
-  <script src="js/main.js?v=20261228i" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261228j">
+  <script src="js/redirect.js?v=20261228j"></script>
+  <script type="module" src="js/firebase-init.js?v=20261228j"></script>
+  <script src="js/catalog.js?v=20261228j" defer></script>
+  <script src="js/cert-catalog.js?v=20261228j" defer></script>
+  <script src="js/course-genai-leader.js?v=20261228j" defer></script>
+  <script src="js/pace.js?v=20261228j" defer></script>
+  <script src="js/pretest.js?v=20261228j" defer></script>
+  <script src="js/groups.js?v=20261228j" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261228j" defer></script>
+  <script src="js/drawer-swipe.js?v=20261228j" defer></script>
+  <script src="js/hub-pages.js?v=20261228j" defer></script>
+  <script src="app.js?v=20261228j" defer></script>
+  <script src="js/platform.js?v=20261228j" defer></script>
+  <script src="js/groups-ui.js?v=20261228j" defer></script>
+  <script src="js/main.js?v=20261228j" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
 
   <div class="platform-top">
-    <button type="button" class="platform-brand brand-home" data-platform="show-landing" aria-label="AI Study Hub, beta">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64" focusable="false">
-          <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
-          <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
-          <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
-        </svg>
-      </span>
-      <span class="brand-copy">
-        <strong>AI Study Hub</strong>
-        <span class="beta-badge" aria-hidden="true">Beta</span>
-      </span>
-    </button>
+    <div class="brand-cluster">
+      <button type="button" class="platform-brand brand-home" data-platform="show-landing" aria-label="AI Study Hub, beta">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
+            <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
+            <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>AI Study Hub</strong>
+          <span class="beta-badge" aria-hidden="true">Beta</span>
+        </span>
+      </button>
+      <button type="button" class="beta-tester-link" data-platform="open-beta-tester">Register to be a beta tester</button>
+    </div>
     <div class="group-switcher" id="group-switcher">
       <button type="button" class="group-switcher-toggle" id="group-switcher-toggle" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-expanded="false" aria-controls="group-switcher-menu" aria-label="Study group">
         <span class="group-switcher-icon" aria-hidden="true">
@@ -86,6 +89,9 @@
         <button type="button" class="btn btn-ghost" data-groups-action="show-tab" data-tab="create">Create a group</button>
         <button type="button" class="btn btn-ghost" data-groups-action="show-tab" data-tab="join">Join by invite code</button>
       </div>
+      <p class="beta-home-cta">
+        <button type="button" class="btn btn-ghost beta-home-cta-btn" data-platform="open-beta-tester">Register to be a beta tester</button>
+      </p>
     </div>
 
     <section class="card expect-card" id="landing-main" aria-labelledby="expect-title">
@@ -619,6 +625,29 @@
       </div>
     </div>
   </div>
+
+  <div class="dialog-backdrop" id="beta-tester-dialog" hidden>
+    <div class="dialog beta-tester-dialog" role="dialog" aria-modal="true" aria-labelledby="beta-tester-title" aria-describedby="beta-tester-copy">
+      <h2 id="beta-tester-title">Register to be a beta tester</h2>
+      <p id="beta-tester-copy">Help shape AI Study Hub during the beta. You can change this anytime.</p>
+      <div id="beta-tester-signed-out">
+        <p class="section-copy">Sign in with Google first. We only use your account email to contact you about the beta.</p>
+        <button type="button" class="btn btn-primary" id="beta-tester-signin" data-platform="sign-google">Sign in with Google</button>
+      </div>
+      <div id="beta-tester-signed-in" hidden>
+        <label class="beta-toggle-row" for="beta-tester-toggle">
+          <input id="beta-tester-toggle" type="checkbox">
+          <span>Beta tester — OK to contact me about updates and feedback</span>
+        </label>
+        <p class="privacy-note">We'll only use your account email to contact you about AI Study Hub beta. You can turn this off anytime.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-platform="close-beta-tester">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="beta-toast" id="beta-toast" hidden role="status" aria-live="polite"></p>
 
   <div class="dialog-backdrop" id="invite-dialog" hidden>
     <div class="dialog invite-dialog" role="dialog" aria-modal="true" aria-labelledby="invite-dialog-title">
