@@ -2465,8 +2465,8 @@
       skip.textContent = landing ? "Skip to welcome" : "Skip to course content";
     }
     document.title = landing
-      ? "AI Study Group"
-      : "AI Study Group · Generative AI Leader Study Course";
+      ? "AI Study Hub"
+      : "AI Study Hub · Generative AI Leader Study Course";
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
     renderProfileDialog();

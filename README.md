@@ -1,6 +1,6 @@
-# AI Study Group
+# AI Study Hub
 
-Mobile-first multi-course study group app. **Course 1** is Google Cloud Generative AI Leader, including the weekly Google Skills syllabus, exam domains, practice quiz, and flashcards.
+Mobile-first multi-course study hub for the AI Study Group. **Course 1** is Google Cloud Generative AI Leader, including the weekly Google Skills syllabus, exam domains, practice quiz, and flashcards.
 
 Signed-out visitors land on a welcome page with Course 1, invite tools, pace plans, and a live **Sign in with Google** control. Course pages, the 2-week and 4-week pace selector, Women & Wine Zoom schedule, and the Study Group Practice Pre-Test stay open without an account. Saving a study-plan commitment requires Google Sign-In with a verified email. Progress saved while signed out stays in `localStorage` and merges into Cloud Firestore after Google Sign-In.
 
