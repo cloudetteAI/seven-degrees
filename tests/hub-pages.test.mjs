@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import vm from "node:vm";
+import { readRepo } from "./repo-path.mjs";
 
 function loadHubPages() {
   const context = { window: {}, globalThis: {} };
   context.window = context;
   context.globalThis = context;
-  vm.runInNewContext(readFileSync(new URL("../js/hub-pages.js", import.meta.url), "utf8"), context);
+  vm.runInNewContext(readRepo("js/hub-pages.js"), context);
   return context.HubPages;
 }
 
@@ -123,7 +123,7 @@ describe("Hub page routing and Chat Room helpers", () => {
   });
 
   it("keeps firestore rules backward compatible while allowing courseTag", () => {
-    const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+    const rules = readRepo("firestore.rules");
     const helpBlock = rules.match(/function isValidHelpQuestion\(\) \{[\s\S]*?\n    \}/);
     assert.ok(helpBlock);
     assert.match(helpBlock[0], /'courseTag'/);

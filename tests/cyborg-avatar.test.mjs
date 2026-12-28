@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import vm from "node:vm";
+import { readRepo } from "./repo-path.mjs";
 
 function loadHelper() {
   const sandbox = { console, Math, Number, String, Uint8ClampedArray, Promise };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(readFileSync(new URL("../js/cyborg-avatar.js", import.meta.url), "utf8"), sandbox);
+  vm.runInContext(readRepo("js/cyborg-avatar.js"), sandbox);
   return sandbox.CyborgAvatar;
 }
 

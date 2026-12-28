@@ -1,0 +1,532 @@
+import { readFileSync } from "node:fs";
+import { after, before, beforeEach, describe, it } from "node:test";
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment
+} from "@firebase/rules-unit-testing";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where
+} from "firebase/firestore";
+import { REPO_ROOT } from "../repo-path.mjs";
+import path from "node:path";
+
+const PROJECT_ID = "demo-ai-study-hub";
+const COURSE = "genai-leader";
+const WEEK = "week-1";
+const GROUP = "group-open";
+const PRIVATE_GROUP = "group-private";
+const INVITE = "ABCD1234EF";
+
+const UIDS = {
+  owner: "owner-1",
+  other: "other-1",
+  member: "member-1",
+  host: "host-1",
+  admin: "admin-1"
+};
+
+let testEnv;
+
+function verified(uid) {
+  return {
+    email: uid + "@example.test",
+    email_verified: true
+  };
+}
+
+function dbFor(persona) {
+  if (persona === "signedOut") return testEnv.unauthenticatedContext().firestore();
+  return testEnv.authenticatedContext(UIDS[persona], verified(UIDS[persona])).firestore();
+}
+
+function userDoc(overrides = {}) {
+  return {
+    nickname: "Study",
+    avatar: "owl",
+    accentColor: "teal",
+    progress: {},
+    pace: "2-week",
+    updatedAt: serverTimestamp(),
+    ...overrides
+  };
+}
+
+function postFields(uid, extra = {}) {
+  return {
+    uid,
+    nickname: "Study",
+    avatar: "owl",
+    accentColor: "teal",
+    createdAt: serverTimestamp(),
+    ...extra
+  };
+}
+
+function groupDoc(overrides = {}) {
+  return {
+    name: "Open Cloud Circle",
+    certId: "genai-leader",
+    provider: "Google Cloud",
+    hostUid: UIDS.host,
+    hostDisplayName: "Host",
+    visibility: "public",
+    inviteCode: INVITE,
+    maxMembers: 20,
+    memberCount: 2,
+    startDate: "2026-12-24",
+    status: "open",
+    hostVideoCall: false,
+    callSchedule: null,
+    createdAt: new Date("2026-12-24T00:00:00Z"),
+    ...overrides
+  };
+}
+
+async function seed() {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", UIDS.owner), {
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      progress: {},
+      pace: "2-week",
+      updatedAt: new Date()
+    });
+    await setDoc(doc(db, "users", UIDS.other), {
+      nickname: "Other",
+      avatar: "fox",
+      accentColor: "blue",
+      progress: {},
+      updatedAt: new Date()
+    });
+    await setDoc(doc(db, "users", UIDS.owner, "memberships", GROUP), {
+      groupId: GROUP,
+      role: "member",
+      joinedAt: new Date()
+    });
+    await setDoc(doc(db, "users", UIDS.owner, "private", "hosting"), {
+      activeCount: 0,
+      groupIds: []
+    });
+    await setDoc(doc(db, "moderators", UIDS.admin), { moderator: true });
+    await setDoc(doc(db, "groups", GROUP), groupDoc());
+    await setDoc(doc(db, "groups", PRIVATE_GROUP), groupDoc({
+      name: "Private Circle",
+      visibility: "private",
+      inviteCode: "PRIV1234CODE",
+      memberCount: 1
+    }));
+    await setDoc(doc(db, "groups", GROUP, "members", UIDS.host), {
+      uid: UIDS.host,
+      nickname: "Host",
+      avatar: "owl",
+      accentColor: "teal",
+      role: "host",
+      joinCode: INVITE,
+      joinedAt: new Date()
+    });
+    await setDoc(doc(db, "groups", GROUP, "members", UIDS.member), {
+      uid: UIDS.member,
+      nickname: "Member",
+      avatar: "fox",
+      accentColor: "blue",
+      role: "member",
+      joinCode: INVITE,
+      joinedAt: new Date()
+    });
+    await setDoc(doc(db, "groups", PRIVATE_GROUP, "members", UIDS.host), {
+      uid: UIDS.host,
+      nickname: "Host",
+      avatar: "owl",
+      accentColor: "teal",
+      role: "host",
+      joinCode: "PRIV1234CODE",
+      joinedAt: new Date()
+    });
+    await setDoc(doc(db, "groups", GROUP, "private", "config"), {
+      videoCallUrl: "https://zoom.us/j/555",
+      inviteCode: INVITE
+    });
+    await setDoc(doc(db, "groups", GROUP, "commitments", UIDS.member), {
+      uid: UIDS.member,
+      pace: "4-week",
+      certId: "genai-leader",
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+    await setDoc(doc(db, "inviteCodes", INVITE), {
+      groupId: GROUP,
+      createdAt: new Date()
+    });
+    await setDoc(doc(db, "commitments", "commit-1"), {
+      email: "owner-1@example.test",
+      pace: "2-week",
+      courseId: "genai-leader",
+      active: true,
+      welcomeEmailSent: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      uid: UIDS.owner
+    });
+    await setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "checkins", UIDS.owner), {
+      uid: UIDS.owner,
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      note: "Checked in this week",
+      createdAt: new Date()
+    });
+    await setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "comments", "comment-1"), {
+      uid: UIDS.owner,
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      text: "Hello",
+      createdAt: new Date()
+    });
+    await setDoc(doc(db, "courses", COURSE, "helpBoard", "q-1"), {
+      uid: UIDS.owner,
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      text: "Need a hint",
+      createdAt: new Date()
+    });
+    await setDoc(doc(db, "courses", COURSE, "board", UIDS.owner), {
+      uid: UIDS.owner,
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      pace: "2-week",
+      completedIds: [],
+      completedCount: 0,
+      totalCount: 10,
+      currentStage: "week-1",
+      currentCourse: COURSE,
+      updatedAt: new Date()
+    });
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: readFileSync(path.join(REPO_ROOT, "firestore.rules"), "utf8")
+    }
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await seed();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+describe("users/{uid}", () => {
+  it("lets the owner read and write a valid profile", async () => {
+    const db = dbFor("owner");
+    await assertSucceeds(getDoc(doc(db, "users", UIDS.owner)));
+    await assertSucceeds(setDoc(doc(db, "users", UIDS.owner), userDoc({ nickname: "Owner" })));
+  });
+
+  it("rejects another signed-in user, group roles, and signed-out readers", async () => {
+    await assertFails(getDoc(doc(dbFor("other"), "users", UIDS.owner)));
+    await assertFails(getDoc(doc(dbFor("member"), "users", UIDS.owner)));
+    await assertFails(getDoc(doc(dbFor("host"), "users", UIDS.owner)));
+    await assertFails(getDoc(doc(dbFor("admin"), "users", UIDS.owner)));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.owner)));
+    await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.owner), userDoc()));
+  });
+
+  it("rejects an email field and other private identity fields", async () => {
+    const db = dbFor("owner");
+    await assertFails(setDoc(doc(db, "users", UIDS.owner), userDoc({ email: "owner-1@example.test" })));
+    await assertFails(setDoc(doc(db, "users", UIDS.owner), userDoc({ legalName: "Pat Example" })));
+  });
+
+  it("accepts beta fields only as bool or timestamp equal to request.time", async () => {
+    const db = dbFor("owner");
+    await assertSucceeds(setDoc(doc(db, "users", UIDS.owner), userDoc({
+      nickname: "Owner",
+      betaTester: true,
+      betaTesterSince: serverTimestamp()
+    })));
+    await assertFails(setDoc(doc(db, "users", UIDS.owner), userDoc({
+      nickname: "Owner",
+      betaTester: "yes",
+      betaTesterSince: serverTimestamp()
+    })));
+    await assertFails(setDoc(doc(db, "users", UIDS.owner), userDoc({
+      nickname: "Owner",
+      betaTester: true,
+      betaTesterSince: new Date("2020-01-01T00:00:00Z")
+    })));
+    await assertSucceeds(updateDoc(doc(db, "users", UIDS.owner), {
+      betaTester: false,
+      betaTesterOptOutAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(db, "users", UIDS.owner), {
+      betaTester: false,
+      betaTesterOptOutAt: new Date("2020-01-01T00:00:00Z")
+    }));
+  });
+
+  it("lets nobody list the users collection", async () => {
+    await assertFails(getDocs(collection(dbFor("owner"), "users")));
+    await assertFails(getDocs(collection(dbFor("other"), "users")));
+    await assertFails(getDocs(collection(dbFor("admin"), "users")));
+    await assertFails(getDocs(collection(dbFor("signedOut"), "users")));
+  });
+});
+
+describe("users/{uid}/memberships", () => {
+  it("lets the owner read their memberships and rejects everyone else", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("owner"), "users", UIDS.owner, "memberships", GROUP)));
+    await assertSucceeds(getDocs(collection(dbFor("owner"), "users", UIDS.owner, "memberships")));
+    await assertFails(getDoc(doc(dbFor("other"), "users", UIDS.owner, "memberships", GROUP)));
+    await assertFails(getDocs(collection(dbFor("admin"), "users", UIDS.owner, "memberships")));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.owner, "memberships", GROUP)));
+  });
+
+  it("lets the owner create a membership and rejects another user", async () => {
+    await assertSucceeds(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "memberships", "group-new"), {
+      groupId: "group-new",
+      role: "member",
+      joinedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.owner, "memberships", "group-new"), {
+      groupId: "group-new",
+      role: "member",
+      joinedAt: serverTimestamp()
+    }));
+  });
+});
+
+describe("users/{uid}/private/hosting", () => {
+  it("lets only the owner read hosting and write a valid hosting doc", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("owner"), "users", UIDS.owner, "private", "hosting")));
+    await assertFails(getDoc(doc(dbFor("other"), "users", UIDS.owner, "private", "hosting")));
+    await assertFails(getDoc(doc(dbFor("admin"), "users", UIDS.owner, "private", "hosting")));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.owner, "private", "hosting")));
+    await assertSucceeds(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "private", "hosting"), {
+      activeCount: 1,
+      groupIds: [GROUP]
+    }));
+    await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.owner, "private", "hosting"), {
+      activeCount: 1,
+      groupIds: [GROUP]
+    }));
+    await assertFails(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "private", "hosting"), {
+      activeCount: 3,
+      groupIds: [GROUP]
+    }));
+  });
+});
+
+describe("moderators", () => {
+  it("lets a user get only their own grant and blocks list or client writes", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("admin"), "moderators", UIDS.admin)));
+    await assertFails(getDoc(doc(dbFor("owner"), "moderators", UIDS.admin)));
+    await assertFails(getDocs(collection(dbFor("admin"), "moderators")));
+    await assertFails(getDocs(collection(dbFor("owner"), "moderators")));
+    await assertFails(setDoc(doc(dbFor("admin"), "moderators", UIDS.admin), { moderator: true }));
+    await assertFails(setDoc(doc(dbFor("owner"), "moderators", UIDS.owner), { moderator: true }));
+    await assertFails(deleteDoc(doc(dbFor("admin"), "moderators", UIDS.admin)));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "moderators", UIDS.admin)));
+  });
+});
+
+describe("groups, members, and private/config", () => {
+  it("lets signed-out visitors read public groups and hides private groups", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("signedOut"), "groups", GROUP)));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "groups", PRIVATE_GROUP)));
+    await assertSucceeds(getDocs(query(
+      collection(dbFor("signedOut"), "groups"),
+      where("visibility", "==", "public"),
+      where("status", "in", ["open", "full"])
+    )));
+    await assertFails(getDocs(collection(dbFor("signedOut"), "groups")));
+  });
+
+  it("lets members, hosts, and super admins read members and private config", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("member"), "groups", GROUP, "members", UIDS.member)));
+    await assertSucceeds(getDocs(collection(dbFor("host"), "groups", GROUP, "members")));
+    await assertSucceeds(getDoc(doc(dbFor("admin"), "groups", GROUP, "private", "config")));
+    await assertSucceeds(getDoc(doc(dbFor("member"), "groups", GROUP, "private", "config")));
+    await assertFails(getDoc(doc(dbFor("other"), "groups", GROUP, "members", UIDS.member)));
+    await assertFails(getDoc(doc(dbFor("other"), "groups", GROUP, "private", "config")));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "groups", GROUP, "private", "config")));
+    await assertFails(getDocs(collection(dbFor("other"), "groups", GROUP, "members")));
+  });
+
+  it("lets the host update group settings and private config", async () => {
+    await assertSucceeds(updateDoc(doc(dbFor("host"), "groups", GROUP), {
+      name: "Renamed Circle",
+      hostDisplayName: "Host",
+      visibility: "public",
+      inviteCode: INVITE,
+      status: "open",
+      hostVideoCall: false,
+      callSchedule: null,
+      startDate: "2026-12-24"
+    }));
+    await assertSucceeds(setDoc(doc(dbFor("host"), "groups", GROUP, "private", "config"), {
+      videoCallUrl: "https://meet.google.com/abc-defg-hij",
+      inviteCode: INVITE
+    }));
+    await assertFails(updateDoc(doc(dbFor("member"), "groups", GROUP), { name: "Hijacked" }));
+    await assertFails(setDoc(doc(dbFor("member"), "groups", GROUP, "private", "config"), {
+      videoCallUrl: "",
+      inviteCode: INVITE
+    }));
+  });
+});
+
+describe("commitments", () => {
+  it("lets a verified owner create a matching commitment and keeps reads moderator-only", async () => {
+    await assertSucceeds(setDoc(doc(dbFor("owner"), "commitments", "commit-new"), {
+      email: "owner-1@example.test",
+      pace: "2-week",
+      courseId: "genai-leader",
+      active: true,
+      welcomeEmailSent: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      uid: UIDS.owner
+    }));
+    await assertFails(getDoc(doc(dbFor("owner"), "commitments", "commit-1")));
+    await assertSucceeds(getDoc(doc(dbFor("admin"), "commitments", "commit-1")));
+    await assertFails(getDocs(collection(dbFor("owner"), "commitments")));
+    await assertSucceeds(getDocs(collection(dbFor("admin"), "commitments")));
+    await assertFails(setDoc(doc(dbFor("other"), "commitments", "commit-other"), {
+      email: "owner-1@example.test",
+      pace: "2-week",
+      courseId: "genai-leader",
+      active: true,
+      welcomeEmailSent: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      uid: UIDS.other
+    }));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "commitments", "commit-1")));
+  });
+
+  it("lets a group member write their own group commitment without email", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("member"), "groups", GROUP, "commitments", UIDS.member)));
+    await assertSucceeds(getDoc(doc(dbFor("host"), "groups", GROUP, "commitments", UIDS.member)));
+    await assertFails(getDoc(doc(dbFor("other"), "groups", GROUP, "commitments", UIDS.member)));
+    await assertSucceeds(setDoc(doc(dbFor("member"), "groups", GROUP, "commitments", UIDS.member), {
+      uid: UIDS.member,
+      pace: "2-week",
+      certId: "genai-leader",
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(dbFor("member"), "groups", GROUP, "commitments", UIDS.member), {
+      uid: UIDS.member,
+      pace: "2-week",
+      certId: "genai-leader",
+      email: "member-1@example.test",
+      updatedAt: serverTimestamp()
+    }));
+  });
+});
+
+describe("course collections", () => {
+  it("lets signed-in users read course posts and rejects signed-out reads", async () => {
+    await assertSucceeds(getDoc(doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "checkins", UIDS.owner)));
+    await assertSucceeds(getDocs(collection(dbFor("member"), "courses", COURSE, "weeks", WEEK, "comments")));
+    await assertSucceeds(getDoc(doc(dbFor("host"), "courses", COURSE, "helpBoard", "q-1")));
+    await assertSucceeds(getDocs(collection(dbFor("admin"), "courses", COURSE, "board")));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "courses", COURSE, "weeks", WEEK, "comments", "comment-1")));
+    await assertFails(getDocs(collection(dbFor("signedOut"), "courses", COURSE, "board")));
+  });
+
+  it("lets a signed-in user create their own posts and rejects email fields", async () => {
+    const db = dbFor("other");
+    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "checkins", UIDS.other), postFields(UIDS.other, {
+      note: "Checked in this week"
+    })));
+    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "comments", "comment-other"), postFields(UIDS.other, {
+      text: "Studying tonight"
+    })));
+    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-other"), postFields(UIDS.other, {
+      text: "Where is the quiz?"
+    })));
+    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "board", UIDS.other), {
+      uid: UIDS.other,
+      nickname: "Other",
+      avatar: "fox",
+      accentColor: "blue",
+      pace: "2-week",
+      completedIds: [],
+      completedCount: 0,
+      totalCount: 10,
+      currentStage: "week-1",
+      currentCourse: COURSE,
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "comments", "comment-email"), postFields(UIDS.other, {
+      text: " leak",
+      email: "other-1@example.test"
+    })));
+    await assertFails(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-email"), postFields(UIDS.other, {
+      text: "leak",
+      email: "other-1@example.test"
+    })));
+    await assertFails(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "checkins", UIDS.other), postFields(UIDS.other, {
+      note: "Checked in this week",
+      email: "other-1@example.test"
+    })));
+  });
+
+  it("rejects writing another user's course docs", async () => {
+    await assertFails(setDoc(doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "checkins", UIDS.owner), postFields(UIDS.owner, {
+      note: "Nope"
+    })));
+    await assertFails(updateDoc(doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "comments", "comment-1"), {
+      text: "Hijacked"
+    }));
+    await assertFails(setDoc(doc(dbFor("other"), "courses", COURSE, "board", UIDS.owner), {
+      uid: UIDS.owner,
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      pace: "2-week",
+      completedIds: [],
+      completedCount: 0,
+      totalCount: 10,
+      currentStage: "week-1",
+      currentCourse: COURSE,
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(dbFor("signedOut"), "courses", COURSE, "weeks", WEEK, "comments", "anon"), postFields("anon", {
+      text: "nope"
+    })));
+  });
+
+  it("lets a comment owner add a like keyed by uid", async () => {
+    await assertSucceeds(setDoc(
+      doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "comments", "comment-1", "likes", UIDS.other),
+      { uid: UIDS.other, createdAt: serverTimestamp() }
+    ));
+    await assertFails(setDoc(
+      doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "comments", "comment-1", "likes", UIDS.owner),
+      { uid: UIDS.owner, createdAt: serverTimestamp() }
+    ));
+  });
+});

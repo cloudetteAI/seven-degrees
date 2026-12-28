@@ -1,0 +1,11 @@
+title = "AI Study Hub"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Firebase Web SDK apiKey is public client config, restricted by authorized domains"
+paths = [
+  '''(^|/)config\.json$''',
+  '''public/config\.json'''
+]

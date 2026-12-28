@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-
-function read(path) {
-  return readFileSync(new URL("../" + path, import.meta.url), "utf8");
-}
+import { readRepo as read } from "./repo-path.mjs";
 
 function userWriteAllowed(rules, { authUid, docUid, existing, next, requestTime }) {
   if (!authUid || authUid !== docUid) return false;

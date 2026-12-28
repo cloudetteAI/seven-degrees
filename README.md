@@ -4,21 +4,24 @@ Mobile-first multi-group study hub. **Home** is the Explore and welcome page: it
 
 Signed-out visitors land on Home with a live **Sign in with Google** control and can browse open groups without an account. Hub asks signed-out visitors and members with no groups to explore Home first. Saving a study-plan commitment requires Google Sign-In with a verified email. Progress saved while signed out stays in `localStorage` and merges into Cloud Firestore after Google Sign-In.
 
-After sign-in, members pick a 1–7 character display name and a study avatar. They can keep a preset icon or upload a photo and turn it into a Cyborg Avatar in the browser. Weekly check-ins, course-tagged comments with likes and replies, the **Chat Room**, and the **Group Progress Board** are available only while signed in. The hub also shows a Courses list, a personal progress sidebar, and the honey cyborg intro video. The public privacy page is [`privacy.html`](privacy.html).
+After sign-in, members pick a 1–7 character display name and a study avatar. They can keep a preset icon or upload a photo and turn it into a Cyborg Avatar in the browser. Weekly check-ins, course-tagged comments with likes and replies, the **Chat Room**, and the **Group Progress Board** are available only while signed in. The hub also shows a Courses list, a personal progress sidebar, and the honey cyborg intro video. The public privacy page is [`public/privacy.html`](public/privacy.html). Deployable web files live in [`public/`](public/).
 
 ## Local preview
 
 ```bash
-python3 -m http.server 8080
+npm run serve
 ```
 
-Open `http://localhost:8080`. Firebase config lives in [`config.json`](config.json) for project `ai-study-group-hub-17fe5`.
+Open `http://localhost:8080`. Firebase config lives in [`public/config.json`](public/config.json) for project `ai-study-group-hub-17fe5`.
 
 ## Tests
 
 ```bash
 npm test
+npm run test:rules
 ```
+
+`npm test` stays the fast unit suite. `npm run test:rules` starts the Firestore emulator and checks real allow/deny rules. See [docs/governance.md](docs/governance.md) and [docs/data-map.md](docs/data-map.md).
 
 ## Deploy
 

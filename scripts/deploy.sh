@@ -60,7 +60,7 @@ BUCKET="$(outputs SiteBucketName)"
 DISTRIBUTION_ID="$(outputs DistributionId)"
 APPLE_ENABLED="$(outputs AppleEnabled)"
 
-cat > "${ROOT}/config.json" <<EOF
+cat > "${ROOT}/public/config.json" <<EOF
 {
   "region": "${REGION}",
   "userPoolId": "${USER_POOL_ID}",

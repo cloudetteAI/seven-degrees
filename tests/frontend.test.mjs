@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { describe, it } from "node:test";
 import { spawnSync } from "node:child_process";
-
-function read(path) {
-  return readFileSync(new URL("../" + path, import.meta.url), "utf8");
-}
+import { readRepo as read, repoPath } from "./repo-path.mjs";
 
 describe("AI Study Hub Firebase frontend", () => {
   it("keeps required branding and omits private names", () => {
@@ -43,9 +40,11 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.equal(config.projectId, "ai-study-group-hub-17fe5");
     assert.equal(config.authDomain, "ai-study-group-hub-17fe5.firebaseapp.com");
     assert.equal(firebaserc.projects.default, "ai-study-group-hub-17fe5");
-    assert.equal(hosting.hosting.public, ".");
+    assert.equal(hosting.hosting.public, "public");
     assert.ok(hosting.hosting.ignore.includes("infra/**"));
     assert.ok(hosting.hosting.ignore.includes("scripts/**"));
+    assert.ok(hosting.hosting.ignore.includes(".git/**"));
+    assert.ok(hosting.hosting.ignore.includes("**/.git/**"));
   });
 
   it("hardens Firestore rules for profiles, weekly posts, help board, and progress board", () => {
@@ -225,8 +224,8 @@ describe("AI Study Hub Firebase frontend", () => {
     const html = read("index.html");
     const css = read("styles.css");
     const platform = read("js/platform.js");
-    const videoPath = new URL("../assets/honey-cyborg-intro.mp4", import.meta.url);
-    const posterPath = new URL("../assets/honey-cyborg-poster.jpg", import.meta.url);
+    const videoPath = repoPath("assets/honey-cyborg-intro.mp4");
+    const posterPath = repoPath("assets/honey-cyborg-poster.jpg");
     assert.equal(existsSync(videoPath), true);
     assert.equal(existsSync(posterPath), true);
     assert.ok(statSync(videoPath).size > 3500000);
@@ -305,7 +304,7 @@ describe("AI Study Hub Firebase frontend", () => {
       "js/hub-pages.js",
       "js/main.js"
     ].forEach((file) => {
-      const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+      const result = spawnSync(process.execPath, ["--check", repoPath(file)], { encoding: "utf8" });
       assert.equal(result.status, 0, result.stderr || file);
     });
   });
@@ -431,7 +430,12 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(workflow, /branches: \[main\]/);
     assert.match(workflow, /workflow_dispatch:/);
     assert.match(workflow, /contents: read/);
-    assert.match(workflow, /FirebaseExtended\/action-hosting-deploy@v0/);
+    assert.match(workflow, /FirebaseExtended\/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a/);
+    assert.match(workflow, /Confirm \.git is not published/);
+    assert.match(workflow, /\/\.git\/HEAD/);
+    assert.match(workflow, /\/\.git\/config/);
+    assert.match(workflow, /ai-study-group-hub-17fe5\.web\.app/);
+    assert.match(workflow, /ai-study-group-hub-17fe5\.firebaseapp\.com/);
     assert.match(workflow, /FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5/);
     assert.match(workflow, /channelId: live/);
     assert.match(workflow, /projectId: ai-study-group-hub-17fe5/);

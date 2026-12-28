@@ -15,7 +15,7 @@ This site uses Firebase Hosting, Firebase Authentication (Google Sign-In), and C
   - `ai-study-group-hub-17fe5.firebaseapp.com`
   - the GitHub Pages hostname if that preview is still used
 
-Do **not** commit service-account keys or other private credentials. The Firebase Web SDK config in `config.json` is the public client config.
+Do **not** commit service-account keys or other private credentials. The Firebase Web SDK config in `public/config.json` is the public client config.
 
 ## Deploy
 
@@ -24,7 +24,7 @@ Pushes to `main` can auto-deploy **Firebase Hosting only** through [`.github/wor
 Firestore rules stay a manual step so security rules never change silently:
 
 ```bash
-npx -y firebase-tools@latest deploy --only firestore --project ai-study-group-hub-17fe5
+npx -y firebase-tools@15.40.0 deploy --only firestore --project ai-study-group-hub-17fe5
 ```
 
 Manual Hosting deploy:
@@ -39,7 +39,7 @@ Full Hosting + Firestore deploy:
 npx -y firebase-tools@latest deploy --only hosting,firestore --project ai-study-group-hub-17fe5
 ```
 
-`firebase.json` serves the repository root, ignores `infra/`, `scripts/`, docs, and Firebase/git config files, and publishes `firestore.rules` plus `firestore.indexes.json`. Hosting also sends `X-Frame-Options: DENY` and a CSP `frame-ancestors 'none'` rule.
+`firebase.json` serves only the `public/` folder. Repository internals such as `.git/`, `.github/`, `ios/`, `infra/`, `docs/`, `scripts/`, `tests/`, rules, and package files stay unpublished. Hosting also sends `X-Frame-Options: DENY` and a CSP `frame-ancestors 'none'` rule. After a live Hosting deploy, GitHub Actions checks that `/.git/HEAD` and `/.git/config` return 404 on both `web.app` and `firebaseapp.com`.
 
 ## Moderator access
 
@@ -58,7 +58,7 @@ Firestore rules treat a verified signed-in user as a moderator when `request.aut
 ## Local preview
 
 ```bash
-python3 -m http.server 8080
+npm run serve
 ```
 
 The UI keeps Course 1 browsable without an account. Sign in with Google uses the Firebase Web SDK (`signInWithPopup`, with `signInWithRedirect` if the popup is blocked).

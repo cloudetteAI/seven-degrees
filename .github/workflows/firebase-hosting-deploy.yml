@@ -14,7 +14,7 @@ jobs:
     env:
       FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Check Firebase Hosting deploy secret
         id: hosting-secret
@@ -28,8 +28,31 @@ jobs:
 
       - name: Deploy Firebase Hosting
         if: steps.hosting-secret.outputs.present == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5 }}
           channelId: live
           projectId: ai-study-group-hub-17fe5
+
+      - name: Confirm .git is not published
+        if: steps.hosting-secret.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          hosts=(
+            "https://ai-study-group-hub-17fe5.web.app"
+            "https://ai-study-group-hub-17fe5.firebaseapp.com"
+          )
+          paths=("/.git/HEAD" "/.git/config")
+          failed=0
+          for host in "${hosts[@]}"; do
+            for path in "${paths[@]}"; do
+              url="${host}${path}"
+              code="$(curl -sS -o /tmp/hosting-smoke-body -w "%{http_code}" "$url")"
+              echo "${url} -> ${code}"
+              if [ "$code" != "404" ]; then
+                echo "Expected 404 for ${url}, got ${code}"
+                failed=1
+              fi
+            done
+          done
+          exit "$failed"
