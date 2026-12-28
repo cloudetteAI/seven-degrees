@@ -641,8 +641,8 @@
       hoursCard.appendChild(hoursList);
 
       var zoom = el("article", { className: "overview-card" }, [
-        el("p", { className: "section-kicker", text: call.kicker || "Women & Wine" }),
-        el("h3", { text: call.title || "Women & Wine" }),
+        el("p", { className: "section-kicker", text: call.kicker || "Study Zoom" }),
+        el("h3", { text: call.title || "Study Zoom" }),
         el("p", { text: call.summary || "One live 1-hour Zoom prep call to review together before booking or sitting the exam." }),
         el("p", { text: "Zoom #1 is in early January. Zoom #2 is at the end of January." })
       ]);
@@ -729,7 +729,7 @@
           text: done ? "✓" : ""
         }),
         el("div", {}, [
-          el("p", { className: "day-when", text: (overviewConfig().prepCall && overviewConfig().prepCall.kicker) || "Women & Wine" }),
+          el("p", { className: "day-when", text: (overviewConfig().prepCall && overviewConfig().prepCall.kicker) || "Study Zoom" }),
           el("h3", { text: call.title || task.title }),
           el("p", { text: task.detail })
         ])

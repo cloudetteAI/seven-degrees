@@ -4,27 +4,27 @@ import { describe, it } from "node:test";
 import { spawnSync } from "node:child_process";
 import { readRepo as read, repoPath } from "./repo-path.mjs";
 
-describe("The Hive Firebase frontend", () => {
+describe("7 Degrees Firebase frontend", () => {
   it("keeps required branding and omits private names", () => {
     const html = read("index.html") + read("privacy.html") + read("README.md");
     const index = read("index.html");
     const privacy = read("privacy.html");
     const platform = read("js/platform.js");
-    assert.match(index, /<title>The Hive: AI Study Groups \(Beta\)<\/title>/);
-    assert.match(privacy, /<title>Privacy · The Hive \(Beta\)<\/title>/);
-    assert.match(index, /property="og:title" content="The Hive: AI Study Groups \(Beta\)"/);
-    assert.match(privacy, /property="og:title" content="Privacy · The Hive \(Beta\)"/);
+    assert.match(index, /<title>7 Degrees: AI Study Groups \(Beta\)<\/title>/);
+    assert.match(privacy, /<title>Privacy · 7 Degrees \(Beta\)<\/title>/);
+    assert.match(index, /property="og:title" content="7 Degrees: AI Study Groups \(Beta\)"/);
+    assert.match(privacy, /property="og:title" content="Privacy · 7 Degrees \(Beta\)"/);
     assert.match(index, /property="og:description" content="Study AI, cloud &amp; tech certs together\."/);
-    assert.match(html, /The Hive: AI Study Groups/);
+    assert.match(html, /7 Degrees: AI Study Groups/);
     assert.match(html, /Study AI, cloud &amp; tech certs together\./);
     assert.match(html, /AI Study Group/);
-    assert.match(platform, /"The Hive: AI Study Groups \(Beta\)"/);
-    assert.doesNotMatch(index + privacy, /AI Study Hub/);
+    assert.match(platform, /"7 Degrees: AI Study Groups \(Beta\)"/);
+    assert.doesNotMatch(index + privacy, /AI Study Hub|The Hive/);
     assert.match(platform, /Join me in the AI Study Group/);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
-    assert.match(html, /Women &amp; Wine|Women & Wine/);
-    assert.doesNotMatch(html + platform + read("js/pace.js"), /Study Queens|AI Study Queens/);
+    assert.match(html, /Study Zoom/);
+    assert.doesNotMatch(html + platform + read("js/pace.js") + read("js/course-genai-leader.js") + read("app.js"), /Women &amp; Wine|Women & Wine|Study Queens|AI Study Queens|Study Zoom Zoom/);
     assert.doesNotMatch(index, /AI Study Group<\/title>|<h1 id="landing-title">AI Study Group<\/h1>|<strong>AI Study Group<\/strong>/);
     const blocked = ["Alex Rivera", "moderator@example.test", "to make honey " + "from air"];
     blocked.forEach((term) => {
@@ -317,21 +317,21 @@ describe("The Hive Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228l",
-      "js/redirect.js?v=20261228l",
-      "js/firebase-init.js?v=20261228l",
-      "js/cyborg-avatar.js?v=20261228l",
-      "js/drawer-swipe.js?v=20261228l",
-      "js/hub-pages.js?v=20261228l",
-      "js/cert-catalog.js?v=20261228l",
-      "js/groups.js?v=20261228l",
-      "js/groups-ui.js?v=20261228l",
-      "app.js?v=20261228l"
+      "styles.css?v=20261228m",
+      "js/redirect.js?v=20261228m",
+      "js/firebase-init.js?v=20261228m",
+      "js/cyborg-avatar.js?v=20261228m",
+      "js/drawer-swipe.js?v=20261228m",
+      "js/hub-pages.js?v=20261228m",
+      "js/cert-catalog.js?v=20261228m",
+      "js/groups.js?v=20261228m",
+      "js/groups-ui.js?v=20261228m",
+      "app.js?v=20261228m"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228l/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228l/);
+    assert.match(privacy, /styles\.css\?v=20261228m/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228m/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -468,18 +468,18 @@ describe("The Hive Firebase frontend", () => {
     const css = read("styles.css");
     const platform = read("js/platform.js");
     const privacy = read("privacy.html");
-    assert.match(html, /<strong>The Hive: AI Study Groups<\/strong>/);
+    assert.match(html, /<strong>7 Degrees: AI Study Groups<\/strong>/);
     assert.match(html, /class="beta-badge"[^>]*>Beta</);
-    assert.match(html, /aria-label="The Hive: AI Study Groups, beta"/);
+    assert.match(html, /aria-label="7 Degrees: AI Study Groups, beta"/);
     assert.match(privacy, /class="beta-badge"[^>]*>Beta</);
-    assert.match(privacy, /aria-label="The Hive: AI Study Groups, beta"/);
+    assert.match(privacy, /aria-label="7 Degrees: AI Study Groups, beta"/);
     assert.match(css, /\.beta-badge \{[\s\S]*background: #e0b03a/);
     assert.match(css, /\.beta-badge \{[\s\S]*color: #1c2430/);
     assert.match(css, /\.beta-badge \{[\s\S]*border: 1.5px solid #1c2430/);
     assert.match(css, /\.beta-badge \{[\s\S]*text-transform: uppercase/);
     assert.match(css, /\.beta-badge \{[\s\S]*white-space: nowrap/);
     assert.match(css, /\.brand-copy \{[\s\S]*flex-wrap: nowrap/);
-    assert.match(platform, /The Hive: AI Study Groups \(Beta\)/);
+    assert.match(platform, /7 Degrees: AI Study Groups \(Beta\)/);
     assert.match(css, /\.brand-copy strong \{[\s\S]*font-weight: 800/);
     assert.match(css, /\.brand-copy strong \{[\s\S]*letter-spacing: -0\.03em/);
     assert.match(css, /--honeycomb-gold:/);
@@ -507,8 +507,14 @@ describe("The Hive Firebase frontend", () => {
     const platform = read("js/platform.js");
     const pages = read("js/hub-pages.js");
     const app = read("app.js");
-    assert.match(html, /id="landing-title">The Hive: AI Study Groups</);
+    assert.match(html, /id="landing-title">7 Degrees: AI Study Groups</);
     assert.match(html, /class="landing-tagline">Study AI, cloud &amp; tech certs together\.</);
+    assert.match(html, /Why 7 Degrees\?/);
+    assert.match(html, /Six degrees separate us\. The seventh is the one where we learn together\./);
+    assert.match(read("privacy.html"), /Six degrees separate us\. The seventh is the one where we learn together\./);
+    assert.match(groupsUi, /data-why-degrees/);
+    assert.match(css, /\.why-degrees-chip \{[\s\S]*min-height: 44px/);
+    assert.match(css, /\.why-degrees-chip \{[\s\S]*background: #fff6dc/);
     assert.match(html, /Google Cloud Skills Boost/);
     assert.match(html, /AWS Skill Builder/);
     assert.match(html, /Microsoft Learn/);

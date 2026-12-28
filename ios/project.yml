@@ -61,8 +61,8 @@ targets:
     info:
       path: AIStudyHubApp/Info.plist
       properties:
-        CFBundleDisplayName: The Hive
-        CFBundleName: The Hive
+        CFBundleDisplayName: 7 Degrees
+        CFBundleName: 7 Degrees
         CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         LSRequiresIPhoneOS: true
@@ -71,8 +71,8 @@ targets:
           - UIInterfaceOrientationPortrait
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
-        NSCalendarsUsageDescription: The Hive adds your study plan and optional biweekly Sunday calls to Apple Calendar.
-        NSCalendarsFullAccessUsageDescription: The Hive adds your study plan and optional biweekly Sunday calls to Apple Calendar.
+        NSCalendarsUsageDescription: 7 Degrees adds your study plan and optional biweekly Sunday calls to Apple Calendar.
+        NSCalendarsFullAccessUsageDescription: 7 Degrees adds your study plan and optional biweekly Sunday calls to Apple Calendar.
         ITSAppUsesNonExemptEncryption: false
         GIDClientID: "$(GOOGLE_CLIENT_ID)"
         CFBundleURLTypes:

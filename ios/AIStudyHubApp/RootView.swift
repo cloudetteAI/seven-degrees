@@ -13,7 +13,7 @@ struct RootView: View {
             }
         }
         .task { await model.refreshSession() }
-        .alert("The Hive: AI Study Groups", isPresented: Binding(
+        .alert("7 Degrees: AI Study Groups", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
         )) {

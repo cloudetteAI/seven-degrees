@@ -15,8 +15,8 @@
     "Trust the work you already put in, then do today's work."
   ];
   var ZOOM_OPTIONS = [
-    "Women & Wine Zoom #1: early January, in two weeks (2-week pace)",
-    "Women & Wine Zoom #2: end of January (4-week pace)"
+    "Study Zoom #1: early January, in two weeks (2-week pace)",
+    "Study Zoom #2: end of January (4-week pace)"
   ];
 
   function data() {
@@ -102,9 +102,9 @@
       lines.push("  " + (week.summary || week.skillsLabel || ""));
     });
     lines.push("");
-    lines.push("Women & Wine Zoom options");
+    lines.push("Study Zoom options");
     ZOOM_OPTIONS.forEach(function (item) { lines.push("- " + item); });
-    lines.push("Your selected pace uses: " + (pace.prepCall && pace.prepCall.title ? pace.prepCall.title : "Women & Wine"));
+    lines.push("Your selected pace uses: " + (pace.prepCall && pace.prepCall.title ? pace.prepCall.title : "Study Zoom"));
     lines.push("");
     lines.push("Google Skills path: " + ((data().skills && data().skills.pathUrl) || "https://www.skills.google/paths/1951"));
     courseLinks().forEach(function (line) { lines.push(line); });
@@ -408,13 +408,13 @@
         if (week.id === "week-1" && pace.id === "2-week") items.push("Domain review and practice");
         if (week.id === "week-2" && pace.id === "2-week") {
           items.push("Practice quizzes and flashcards for weak areas");
-          items.push("Women & Wine Zoom #1 · early January");
+          items.push("Study Zoom #1 · early January");
         }
         if (week.id === "week-2" && pace.id === "4-week") items.push("Domain review and flashcards");
         if (week.id === "week-3") items.push("Practice quizzes");
         if (week.id === "week-4") {
           items.push("Weak-area drills");
-          items.push("Women & Wine Zoom #2 · end of January");
+          items.push("Study Zoom #2 · end of January");
         }
         var list = el("ul", { className: "hours-list" });
         items.forEach(function (item) {

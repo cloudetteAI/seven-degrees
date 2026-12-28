@@ -1,6 +1,6 @@
-# The Hive for iOS
+# 7 Degrees for iOS
 
-Phase 1 native SwiftUI app for **The Hive: AI Study Groups** and the **AI Study Group**. It shares Firebase project `ai-study-group-hub-17fe5` with the web hub and talks to the multi-group Firestore schema (`groups/{groupId}`, private config, members, commitments).
+Phase 1 native SwiftUI app for **7 Degrees: AI Study Groups** and the **AI Study Group**. It shares Firebase project `ai-study-group-hub-17fe5` with the web hub and talks to the multi-group Firestore schema (`groups/{groupId}`, private config, members, commitments).
 
 This folder is self-contained. Generate the Xcode project with XcodeGen; do not commit `GoogleService-Info.plist`.
 

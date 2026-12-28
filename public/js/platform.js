@@ -2710,8 +2710,8 @@
       skip.textContent = landing ? "Skip to welcome" : (manage ? "Skip to group management" : (groups || groupDetail ? "Skip to study groups" : "Skip to course content"));
     }
     document.title = landing
-      ? "The Hive: AI Study Groups (Beta)"
-      : (manage ? "The Hive: AI Study Groups (Beta) · Group Management" : (groups || groupDetail ? "The Hive: AI Study Groups (Beta) · Study groups" : "The Hive: AI Study Groups (Beta) · Hub"));
+      ? "7 Degrees: AI Study Groups (Beta)"
+      : (manage ? "7 Degrees: AI Study Groups (Beta) · Group Management" : (groups || groupDetail ? "7 Degrees: AI Study Groups (Beta) · Study groups" : "7 Degrees: AI Study Groups (Beta) · Hub"));
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
     syncBetaTesterSwitch();

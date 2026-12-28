@@ -54,11 +54,11 @@
         ],
         extras: [
           { label: "Study Group Practice Pre-Test", total: "20m" },
-          { label: "Women & Wine Zoom #1", total: "1h" }
+          { label: "Study Zoom #1", total: "1h" }
         ]
       },
       prepCall: {
-        title: "Women & Wine",
+        title: "Study Zoom",
         date: "",
         time: "",
         timezone: "",
@@ -171,7 +171,7 @@
         skillsTime: "~4h",
         skillsLabel: "Google Skills Courses 4–5 · about 4h total",
         domainAlign: "Domains 2–4 · Offerings, Output, and Strategy",
-        summary: "Finish Google Skills Courses 4–5, drill weak areas with quizzes and flashcards, then join Women & Wine in two weeks before booking or sitting the exam.",
+        summary: "Finish Google Skills Courses 4–5, drill weak areas with quizzes and flashcards, then join Study Zoom in two weeks before booking or sitting the exam.",
         discussionPrompt:
           "A team needs employee help in Workspace, customer search over its own catalog, and a later custom agent. Which Google offering fits each need, and where should a high-stakes workflow keep a human in the loop?",
         securityLens:
@@ -220,13 +220,13 @@
           {
             id: "w2-prep-call",
             kind: "prep-call",
-            title: "Women & Wine Zoom #1",
+            title: "Study Zoom #1",
             detail: "Join the live 1-hour Zoom prep call in early January, about two weeks after kickoff, to review together before booking or sitting the exam."
           },
           {
             id: "w2-exam-registration",
             title: "Exam Registration",
-            detail: "Register or confirm your exam appointment in CertMetrics after Women & Wine and a recheck of the official exam guide.",
+            detail: "Register or confirm your exam appointment in CertMetrics after Study Zoom and a recheck of the official exam guide.",
             url: "https://cp.certmetrics.com/google/en/login",
             linkLabel: "Open CertMetrics"
           }
@@ -259,7 +259,7 @@
           {
             id: "w2-wine",
             when: "End of Week 2",
-            title: "Women & Wine Zoom #1, then book or sit",
+            title: "Study Zoom #1, then book or sit",
             detail: "Join the live 1-hour Zoom prep call in early January, then book the exam or sit it if you are ready. Recheck the official exam guide first."
           },
           {
@@ -1419,12 +1419,12 @@
     {
       id: "week-4",
       label: "Week 4",
-      title: "Agents, Weak-Area Drills & Women & Wine",
+      title: "Agents, Weak-Area Drills & Study Zoom",
       weight: "~35% combined",
       skillsTime: "~2h",
       skillsLabel: "Google Skills Course 5 · about 2h",
       domainAlign: "Domains 3–4 · Output and Strategy",
-      summary: "Finish Google Skills Course 5, drill weak areas, and join Women & Wine Zoom #2 at the end of January.",
+      summary: "Finish Google Skills Course 5, drill weak areas, and join Study Zoom #2 at the end of January.",
       discussionPrompt:
         "Where should a high-stakes workflow keep a human in the loop, and how would SAIF, privacy, and explainability change the launch checklist?",
       securityLens:
@@ -1447,13 +1447,13 @@
         {
           id: "w4-prep-call",
           kind: "prep-call",
-          title: "Women & Wine Zoom #2",
+          title: "Study Zoom #2",
           detail: "Join the live 1-hour Zoom prep call at the end of January to review together before booking or sitting the exam."
         },
         {
           id: "w4-exam-registration",
           title: "Exam Registration",
-          detail: "Register or confirm your exam appointment in CertMetrics after Women & Wine and a recheck of the official exam guide.",
+          detail: "Register or confirm your exam appointment in CertMetrics after Study Zoom and a recheck of the official exam guide.",
           url: "https://cp.certmetrics.com/google/en/login",
           linkLabel: "Open CertMetrics"
         }
@@ -1474,7 +1474,7 @@
         {
           id: "p4-w4-wine",
           when: "End of January",
-          title: "Women & Wine Zoom #2, then book or sit",
+          title: "Study Zoom #2, then book or sit",
           detail: "Join the live 1-hour Zoom prep call at the end of January, then book the exam or sit it if you are ready."
         }
       ]
@@ -1487,12 +1487,12 @@
       label: "2-Week Pace",
       hoursLabel: "~4 hrs/week",
       subtitle: "2-week study group guide",
-      heroLead: "Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Women & Wine Zoom that matches your plan.",
-      planCopy: "This 2-week pace covers the Google Skills path quickly, then meets for Women & Wine Zoom #1 in early January. Switch to the 4-week pace if you want a slower rhythm.",
+      heroLead: "Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Study Zoom that matches your plan.",
+      planCopy: "This 2-week pace covers the Google Skills path quickly, then meets for Study Zoom #1 in early January. Switch to the 4-week pace if you want a slower rhythm.",
       weeks: COURSE_DATA.weeks,
       studyHours: COURSE_DATA.overview.studyHours,
       prepCall: {
-        title: "Women & Wine Zoom #1",
+        title: "Study Zoom #1",
         kicker: "Early January · in two weeks",
         summary: "One live 1-hour Zoom prep call in early January for the 2-week pace, to review together before booking or sitting the exam.",
         date: "",
@@ -1505,7 +1505,7 @@
           { start: "20261224", end: "20261231", title: "Week 1 · Pre-Test + Google Skills Courses 1–3" },
           { start: "20261231", end: "20270107", title: "Week 2 · Google Skills Courses 4–5 + practice" }
         ],
-        zoom: { start: "20270107", end: "20270108", title: "Women & Wine Zoom #1" }
+        zoom: { start: "20270107", end: "20270108", title: "Study Zoom #1" }
       }
     },
     "4-week": {
@@ -1513,8 +1513,8 @@
       label: "4-Week Pace",
       hoursLabel: "~2 hrs/week",
       subtitle: "4-week study group guide",
-      heroLead: "Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Women & Wine Zoom that matches your plan.",
-      planCopy: "This 4-week pace spreads the Google Skills path to about 2 hours a week, then meets for Women & Wine Zoom #2 at the end of January. Switch to the 2-week pace if you want a faster rhythm.",
+      heroLead: "Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Study Zoom that matches your plan.",
+      planCopy: "This 4-week pace spreads the Google Skills path to about 2 hours a week, then meets for Study Zoom #2 at the end of January. Switch to the 2-week pace if you want a faster rhythm.",
       weeks: FOUR_WEEK_WEEKS,
       studyHours: {
         totalLabel: "about 8–10h",
@@ -1529,11 +1529,11 @@
         ],
         extras: [
           { label: "Study Group Practice Pre-Test", total: "20m" },
-          { label: "Women & Wine Zoom #2", total: "1h" }
+          { label: "Study Zoom #2", total: "1h" }
         ]
       },
       prepCall: {
-        title: "Women & Wine Zoom #2",
+        title: "Study Zoom #2",
         kicker: "End of January",
         summary: "One live 1-hour Zoom prep call at the end of January for the 4-week pace, to review together before booking or sitting the exam.",
         date: "",
@@ -1548,7 +1548,7 @@
           { start: "20270107", end: "20270114", title: "Week 3 · Google Skills Course 4 + practice quizzes" },
           { start: "20270114", end: "20270121", title: "Week 4 · Google Skills Course 5 + weak-area drills" }
         ],
-        zoom: { start: "20270128", end: "20270129", title: "Women & Wine Zoom #2" }
+        zoom: { start: "20270128", end: "20270129", title: "Study Zoom #2" }
       }
     }
   };

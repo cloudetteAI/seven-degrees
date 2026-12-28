@@ -403,7 +403,7 @@ describe("Do you want to commit UI", () => {
     assert.equal(app.document.note.hidden, false);
     assert.equal(JSON.parse(app.localStorage.getItem("studyGroup.commit.v1")).status, "dismissed");
 
-    const pace = { id: "4-week", label: "4-Week Pace", hoursLabel: "~2 hrs/week", weeks: [], prepCall: { title: "Women & Wine" } };
+    const pace = { id: "4-week", label: "4-Week Pace", hoursLabel: "~2 hrs/week", weeks: [], prepCall: { title: "Study Zoom" } };
     const quote = app.sandbox.StudyPace.coachQuotes[0];
     const welcome = app.sandbox.StudyPace.emailPlanBody(pace, quote);
     const reminder = app.sandbox.StudyPace.reminderEmailBody(pace, quote);

@@ -179,11 +179,55 @@ button:focus-visible,
 }
 
 .landing-tagline {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-family: var(--brand-font);
   font-style: italic;
   font-size: 1.2rem;
   color: var(--ink-soft);
+}
+
+.why-degrees {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0 0 12px;
+}
+
+.why-degrees-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #c4921a;
+  border-radius: 999px;
+  background: #fff6dc;
+  color: #7a4e0c;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.why-degrees-chip[aria-expanded="true"] {
+  background: #e0b03a;
+  color: #1c2430;
+  border-color: #1c2430;
+}
+
+.why-degrees-copy {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.why-degrees-copy.is-open {
+  margin: 10px 0 0;
+}
+
+.why-degrees-copy[hidden] {
+  display: none !important;
 }
 
 .hero-lead {

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum HubBrand {
-    public static let appName = "The Hive: AI Study Groups"
+    public static let appName = "7 Degrees: AI Study Groups"
     public static let communityName = "AI Study Group"
     public static let tagline = "Study AI, cloud & tech certs together."
     public static let privacyPolicyURL = URL(string: "https://ai-study-group-hub-17fe5.web.app/privacy.html")!
