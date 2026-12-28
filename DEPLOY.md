@@ -23,7 +23,21 @@ Do **not** commit service-account keys or other private credentials. The Firebas
 npx -y firebase-tools@latest deploy --only hosting,firestore --project ai-study-group-hub-17fe5
 ```
 
-`firebase.json` serves the repository root, ignores `infra/`, `scripts/`, docs, and Firebase/git config files, and publishes `firestore.rules` plus `firestore.indexes.json`.
+`firebase.json` serves the repository root, ignores `infra/`, `scripts/`, docs, and Firebase/git config files, and publishes `firestore.rules` plus `firestore.indexes.json`. Hosting also sends `X-Frame-Options: DENY` and a CSP `frame-ancestors 'none'` rule.
+
+## Moderator access
+
+Moderator tools no longer depend on a hard-coded email. Grant access with either of these one-time steps, then have that account sign out and sign in again:
+
+1. **Firestore document (Console):** create `moderators/{uid}` for the moderator's Firebase Auth uid. The document can be empty or `{ "moderator": true }`. Clients cannot list or write this collection. Each signed-in user may read only their own grant document.
+2. **Custom claim (Admin SDK):** set `moderator: true` on that user, for example:
+
+```bash
+# Requires a local Admin SDK credential. Do not commit service-account keys.
+node -e "const admin=require('firebase-admin'); admin.initializeApp(); admin.auth().setCustomUserClaims(process.argv[1], { moderator: true }).then(()=>console.log('moderator claim set'));" MODERATOR_UID
+```
+
+Firestore rules treat a verified signed-in user as a moderator when `request.auth.token.moderator == true` **or** `moderators/{uid}` exists.
 
 ## Local preview
 
@@ -35,4 +49,4 @@ The UI keeps Course 1 browsable without an account. Sign in with Google uses the
 
 ## Privacy
 
-Cloud Firestore stores the Firebase `uid`, a 1–7 character display name, study avatar, accent color, selected pace, course progress, weekly check-ins, comments with optional course tags, comment likes and replies, help-board posts, and a group progress summary. Legal name, phone, and Google profile photos are not written to the study database. If someone commits for study-plan emails and weekly reminders, their email and pace are stored privately in `commitments` and are readable only by the moderator. Members may upload a photo that is transformed in the browser into a compact Cyborg Avatar; only that compact image is stored.
+Firebase Authentication stores the Google account email used for sign-in. Cloud Firestore stores the Firebase `uid`, a 1–7 character display name, study avatar, accent color, selected pace, course progress, weekly check-ins, comments with optional course tags, comment likes and replies, help-board posts, and a group progress summary. Legal name, phone, and Google profile photos are not written to the study database. If a signed-in member saves a study plan, their verified email and pace are stored privately in `commitments` and are readable only by the moderator. Members may upload a photo that is transformed in the browser into a compact Cyborg Avatar; only that compact image is stored. Photo uploads are limited to 5 MB in the browser.

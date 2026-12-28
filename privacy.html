@@ -7,8 +7,8 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Privacy · AI Study Group</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261226c">
-  <script src="js/redirect.js?v=20261226c"></script>
+  <link rel="stylesheet" href="styles.css?v=20261228a">
+  <script src="js/redirect.js?v=20261228a"></script>
 </head>
 <body class="privacy-page">
   <a class="skip-link" href="#privacy-main">Skip to privacy details</a>
@@ -38,7 +38,7 @@
 
     <section class="card privacy-card">
       <h2>What we do not store</h2>
-      <p>Google handles sign-in. We do not store your password, legal name, phone number, or Google profile photo. Sign-in itself does not save your email. If you upload a photo for a Cyborg Avatar, only the finished avatar image is saved with your study profile.</p>
+      <p>Google handles sign-in. Firebase Authentication stores the Google account email used to sign you in. We do not store your password, legal name, phone number, or Google profile photo. Sign-in does not write your email into your study profile. If you upload a photo for a Cyborg Avatar, only the finished avatar image is saved with your study profile.</p>
     </section>
 
     <section class="card privacy-card">
@@ -46,6 +46,7 @@
       <p>We keep only the study-group records needed to run the course:</p>
       <ul class="privacy-list">
         <li>A private account ID from Google Sign-In</li>
+        <li>Your Google account email, stored by Firebase Authentication for sign-in</li>
         <li>The short display name you choose, up to 7 characters</li>
         <li>Your study avatar and accent color, including an optional photo you turn into a Cyborg Avatar in your browser</li>
         <li>Your selected 2-week or 4-week pace</li>
@@ -54,7 +55,7 @@
         <li>Comments, optional course tags, likes, and replies</li>
         <li>Chat Room questions and replies</li>
         <li>A group progress summary with your display name, avatar, pace, and completed work</li>
-        <li>If you choose to commit for study-plan emails and weekly reminders, your email and chosen pace are stored privately only to send those emails. Other members never see them, and you can opt out anytime by replying.</li>
+        <li>If you sign in and save a study plan, your verified Google email and chosen pace are stored privately. Other members never see them. You can open your mail app to send yourself a copy.</li>
       </ul>
     </section>
 

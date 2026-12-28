@@ -182,7 +182,7 @@ function createCommitDocument() {
   return document;
 }
 
-function loadPaceApp({ storage, document, saveCommitment } = {}) {
+function loadPaceApp({ storage, document, saveCommitment, signedIn = true, sessionEmail = "learner@example.com" } = {}) {
   const localStorage = storage || createStorage();
   const doc = document || createCommitDocument();
   const saved = [];
@@ -202,8 +202,14 @@ function loadPaceApp({ storage, document, saveCommitment } = {}) {
       skills: {}
     },
     StudyPlatform: {
+      isSignedIn() {
+        return signedIn;
+      },
       sessionEmail() {
-        return "";
+        return sessionEmail;
+      },
+      async requestSignIn() {
+        sandbox.signInRequests = (sandbox.signInRequests || 0) + 1;
       },
       async saveCommitment(details) {
         saved.push(details);
@@ -230,6 +236,15 @@ function fire(document, type, target) {
   });
 }
 
+function verifiedAuth(overrides = {}) {
+  return {
+    uid: "user-a",
+    emailVerified: true,
+    email: "learner@example.com",
+    ...overrides
+  };
+}
+
 function validCommitmentPayload(overrides = {}) {
   return {
     email: "learner@example.com",
@@ -239,31 +254,36 @@ function validCommitmentPayload(overrides = {}) {
     welcomeEmailSent: false,
     createdAt: "request.time",
     updatedAt: "request.time",
+    uid: "user-a",
     ...overrides
   };
 }
 
 function commitmentCreateAllowed(rules, data, auth) {
-  const required = ["email", "pace", "courseId", "active", "welcomeEmailSent", "createdAt", "updatedAt"];
-  const allowed = required.concat(["uid", "nickname"]);
+  const required = ["email", "pace", "courseId", "active", "welcomeEmailSent", "createdAt", "updatedAt", "uid"];
+  const allowed = required.concat(["nickname"]);
   const keys = Object.keys(data);
+  if (!auth || auth.emailVerified !== true || typeof auth.email !== "string" || !auth.uid) return false;
   if (!required.every((key) => keys.includes(key))) return false;
   if (!keys.every((key) => allowed.includes(key))) return false;
   if (typeof data.email !== "string" || data.email.length < 5 || data.email.length > 160) return false;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return false;
+  if (data.email.toLowerCase() !== String(auth.email).toLowerCase()) return false;
+  if (data.uid !== auth.uid) return false;
   if (data.pace !== "2-week" && data.pace !== "4-week") return false;
   if (data.courseId !== "genai-leader" || data.active !== true || data.welcomeEmailSent !== false) return false;
   if (data.createdAt !== "request.time" || data.updatedAt !== "request.time") return false;
-  if ("uid" in data && (!auth || data.uid !== auth.uid)) return false;
   if ("nickname" in data && (typeof data.nickname !== "string" || data.nickname.length < 1 || data.nickname.length > 7)) return false;
   assert.match(rules, /allow create: if validCommitmentCreate\(\);/);
+  assert.match(rules, /verifiedEmail\(\)/);
+  assert.match(rules, /request\.resource\.data\.email\.lower\(\) == request\.auth\.token\.email\.lower\(\)/);
   return true;
 }
 
 describe("Commitments Firestore rules", () => {
   const rules = read("firestore.rules");
 
-  it("lets signed-out and signed-in visitors create a strictly validated commitment", () => {
+  it("lets a signed-in user with a matching verified email create a strictly validated commitment", () => {
     assert.match(rules, /match \/commitments\/\{commitmentId\}/);
     assert.match(rules, /function validCommitmentCreate\(\)/);
     assert.match(rules, /function validCommitmentEmail\(value\)/);
@@ -271,17 +291,19 @@ describe("Commitments Firestore rules", () => {
     assert.match(rules, /value\.size\(\) <= 160/);
     assert.match(rules, /value\.matches\('\^\[\^\\\\s@\]\+@\[\^\\\\s@\]\+\\\\\.\[\^\\\\s@\]\+\$'\)/);
     assert.match(rules, /keys\(\)\.hasOnly\(\['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt', 'uid', 'nickname'\]\)/);
-    assert.match(rules, /keys\(\)\.hasAll\(\['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt'\]\)/);
+    assert.match(rules, /keys\(\)\.hasAll\(\['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt', 'uid'\]\)/);
+    assert.match(rules, /request\.resource\.data\.email\.lower\(\) == request\.auth\.token\.email\.lower\(\)/);
+    assert.match(rules, /request\.resource\.data\.uid == request\.auth\.uid/);
     assert.match(rules, /validPace\(request\.resource\.data\.pace\)/);
     assert.match(rules, /request\.resource\.data\.courseId == 'genai-leader'/);
     assert.match(rules, /request\.resource\.data\.active == true/);
     assert.match(rules, /request\.resource\.data\.welcomeEmailSent == false/);
     assert.match(rules, /request\.resource\.data\.createdAt == request\.time/);
     assert.match(rules, /request\.resource\.data\.updatedAt == request\.time/);
-    assert.match(rules, /signedIn\(\) && request\.resource\.data\.uid == request\.auth\.uid/);
     assert.match(rules, /validNickname\(request\.resource\.data\.nickname\)/);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), null), true);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ uid: "user-a", nickname: "Ada" }), { uid: "user-a" }), true);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), null), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ nickname: "Ada" }), verifiedAuth()), true);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "Learner@Example.com" }), verifiedAuth()), true);
   });
 
   it("keeps commitment reads, updates, and deletes moderator-only", () => {
@@ -296,19 +318,22 @@ describe("Commitments Firestore rules", () => {
     assert.match(rules, /noPrivateIdentity\(\)/);
   });
 
-  it("rejects invalid emails, paces, extra fields, and mismatched uid values", () => {
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "not-an-email" }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "a@b" }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ pace: "3-week" }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ courseId: "other" }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ welcomeEmailSent: true }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ extra: "nope" }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ uid: "user-a" }), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ uid: "user-a" }), { uid: "user-b" }), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ nickname: "TooLongName" }), { uid: "user-a" }), false);
+  it("rejects unsigned, unverified, mismatched, and invalid commitments", () => {
+    const auth = verifiedAuth();
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), null), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), verifiedAuth({ emailVerified: false })), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "other@example.test" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "not-an-email" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "a@b" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ pace: "3-week" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ courseId: "other" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ welcomeEmailSent: true }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ extra: "nope" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ uid: "user-b" }), auth), false);
+    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ nickname: "TooLongName" }), auth), false);
     const missing = validCommitmentPayload();
-    delete missing.email;
-    assert.equal(commitmentCreateAllowed(rules, missing, null), false);
+    delete missing.uid;
+    assert.equal(commitmentCreateAllowed(rules, missing, auth), false);
   });
 });
 
@@ -322,8 +347,11 @@ describe("Do you want to commit UI", () => {
     assert.match(html, /Yes, I'm in/);
     assert.match(html, /Not yet/);
     assert.match(html, /No pressure — browse anytime\./);
-    assert.match(html, /We'll email your study plan and a weekly reminder\. Opt out anytime\./);
-    assert.match(html, /Commit &amp; email my study plan/);
+    assert.match(html, /Sign in with Google to save this plan\. You can open your mail app afterward if you want a copy\./);
+    assert.match(html, /Save my study plan/);
+    assert.match(html, /Your study plan is saved\. Open the email button if you want to send it from your mail app\./);
+    assert.doesNotMatch(html, /queued for your email/);
+    assert.doesNotMatch(html, /Commit &amp; email my study plan/);
     assert.match(html, /data-commit-form hidden novalidate/);
     assert.match(read("js/pace.js"), /syncCommitEmail/);
     assert.match(html, /You're committed!/);
@@ -356,7 +384,7 @@ describe("Do you want to commit UI", () => {
     fire(app.document, "submit", app.document.form);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(app.saved.length, 0);
-    assert.match(app.document.feedback.textContent, /valid email/);
+    assert.match(app.document.feedback.textContent, /verified email/);
 
     app.document.email.value = " Learner@Example.com ";
     fire(app.document, "submit", app.document.form);
@@ -366,7 +394,9 @@ describe("Do you want to commit UI", () => {
     assert.equal(app.saved[0].pace, "2-week");
     assert.equal(app.document.done.hidden, false);
     assert.match(app.document.doneCopy.textContent, /2-Week Pace/);
-    assert.match(app.document.doneCopy.textContent, /learner@example.com/);
+    assert.match(app.document.doneCopy.textContent, /saved for learner@example.com/);
+    assert.match(app.document.doneCopy.textContent, /mail app/);
+    assert.doesNotMatch(app.document.doneCopy.textContent, /queued/);
     assert.match(app.document.mailto.getAttribute("href"), /^mailto:learner%40example.com/);
     const stored = JSON.parse(app.localStorage.getItem("studyGroup.commit.v1"));
     assert.equal(stored.status, "done");
@@ -390,6 +420,30 @@ describe("Do you want to commit UI", () => {
     assert.ok(app.sandbox.StudyPace.coachQuotes.length >= 4);
     assert.match(read("js/platform.js"), /collection\(fb\.db, "commitments"\)/);
     assert.match(read("js/platform.js"), /welcomeEmailSent: false/);
-    assert.match(read("privacy.html"), /study-plan emails and weekly reminders/);
+    assert.match(read("js/platform.js"), /sign-in required/);
+    assert.match(read("js/platform.js"), /email mismatch/);
+    assert.match(read("js/pace.js"), /Sign in with Google to save your study plan/);
+    assert.match(read("privacy.html"), /verified Google email and chosen pace are stored privately/);
+  });
+
+  it("asks a signed-out visitor to sign in before saving a plan", async () => {
+    const app = loadPaceApp({ signedIn: false, sessionEmail: "" });
+    fire(app.document, "click", app.document.yes);
+    app.document.email.value = "learner@example.com";
+    fire(app.document, "submit", app.document.form);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(app.saved.length, 0);
+    assert.match(app.document.feedback.textContent, /Sign in with Google/);
+    assert.equal(app.sandbox.signInRequests, 1);
+  });
+
+  it("rejects a signed-in email that does not match the Google account", async () => {
+    const app = loadPaceApp({ sessionEmail: "learner@example.com" });
+    fire(app.document, "click", app.document.yes);
+    app.document.email.value = "other@example.test";
+    fire(app.document, "submit", app.document.form);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(app.saved.length, 0);
+    assert.match(app.document.feedback.textContent, /verified email/);
   });
 });

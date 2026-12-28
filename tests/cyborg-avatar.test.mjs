@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import vm from "node:vm";
 
 function loadHelper() {
-  const sandbox = { console, Math, Number, String, Uint8ClampedArray };
+  const sandbox = { console, Math, Number, String, Uint8ClampedArray, Promise };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
@@ -72,6 +72,18 @@ describe("Cyborg avatar helper", () => {
     assert.ok(obsidian.data[0] + obsidian.data[1] + obsidian.data[2] < honey.data[0] + honey.data[1] + honey.data[2]);
     assert.equal(helper.sanitizeStyle("nope"), "honey");
     assert.equal(helper.STYLES[0].id, "honey");
+  });
+
+  it("rejects photos larger than 5 MB before reading them", async () => {
+    assert.equal(helper.MAX_UPLOAD_BYTES, 5 * 1024 * 1024);
+    await assert.rejects(
+      helper.loadImageFromFile({ type: "image/jpeg", size: helper.MAX_UPLOAD_BYTES + 1 }),
+      /smaller than 5 MB/
+    );
+    await assert.rejects(
+      helper.loadImageFromFile({ type: "text/plain", size: 10 }),
+      /image file/
+    );
   });
 
   it("overlays a honeycomb shimmer without changing image size", () => {
