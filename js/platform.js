@@ -2257,7 +2257,7 @@
       }
     }
     if (action === "start-pretest") {
-      showHub("pretest");
+      showHub("study");
       if (root.CourseApp && root.CourseApp.startPretest) root.CourseApp.startPretest();
     }
     if (action === "open-help") openHubView("help");
@@ -2525,7 +2525,12 @@
           ? "#manage"
           : next === "group"
             ? ("#group-" + (page || "detail"))
-            : ("#" + ((hubPages() && hubPages().hashForPage(page || currentHubPage())) || "overview"));
+            : ("#" + ((hubPages() && hubPages().hashForPage(
+            page || currentHubPage(),
+            root.CourseApp && root.CourseApp.currentStudyTab
+              ? root.CourseApp.currentStudyTab()
+              : (hubPages().studyTabFromHash && hubPages().studyTabFromHash(window.location.hash))
+          )) || "overview"));
     writeLocationHash(hash, replace === true);
   }
 
@@ -2742,10 +2747,10 @@
     }
     if (state.view === "hub") {
       var bootPage = (hubPages() && hubPages().pageFromHash(window.location.hash)) || "overview";
-      setHash("hub", bootPage, true);
       if (root.CourseApp && root.CourseApp.showView) {
         root.CourseApp.showView(bootPage, { updateHash: false });
       }
+      setHash("hub", bootPage, true);
     }
     if (state.view === "groups") setHash("groups", null, true);
     if (state.view === "manage") setHash("manage", null, true);

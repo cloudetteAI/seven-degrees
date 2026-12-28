@@ -754,6 +754,18 @@ button:focus-visible,
   margin-bottom: 12px;
 }
 
+.study-subnav {
+  margin: 0 0 8px;
+}
+
+.study-subnav[hidden] {
+  display: none !important;
+}
+
+.study-subnav .chip {
+  min-height: var(--tap);
+}
+
 .chip-row[hidden] {
   display: none !important;
 }

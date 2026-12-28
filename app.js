@@ -8,9 +8,8 @@
     { id: "overview", hash: "overview", label: "Overview" },
     { id: "help", hash: "chat-room", label: "Chat Room" },
     { id: "courses", hash: "courses", label: "Courses" },
-    { id: "pretest", hash: "pretest", label: "Pre-Test" },
+    { id: "study", hash: "study", label: "Study" },
     { id: "plan", hash: "plan", label: "Plan" },
-    { id: "cards", hash: "flashcards", label: "Flashcards" },
     { id: "quiz", hash: "quiz", label: "Quiz" },
     { id: "domains", hash: "domains", label: "Domains" },
     { id: "board", hash: "board", label: "Board" },
@@ -70,6 +69,7 @@
     retryMode: false,
     pretestMode: false,
     pretestSelecting: false,
+    studyTab: "pretest",
     cardIndex: 0,
     cardFlipped: false,
     search: ""
@@ -361,13 +361,35 @@
 
   function hashForPage(view) {
     if (root.HubPages && typeof root.HubPages.hashForPage === "function") {
-      return root.HubPages.hashForPage(view);
+      return root.HubPages.hashForPage(view, ui.studyTab);
     }
-    return view === "help" ? "chat-room" : (view === "cards" ? "flashcards" : view);
+    if (view === "help") return "chat-room";
+    if (view === "cards" || (view === "study" && ui.studyTab === "cards")) return "flashcards";
+    if (view === "pretest" || view === "study") return "study";
+    return view;
   }
 
   function knownView(view) {
+    if (view === "pretest" || view === "cards") return "study";
     return NAV.some(function (item) { return item.id === view; }) ? view : "overview";
+  }
+
+  function applyStudyTabFromHash(hash) {
+    if (root.HubPages && typeof root.HubPages.studyTabFromHash === "function") {
+      ui.studyTab = root.HubPages.studyTabFromHash(hash);
+    }
+  }
+
+  function renderStudySubnav() {
+    var nav = document.getElementById("study-subnav");
+    if (!nav) return;
+    var showing = ui.view === "study";
+    nav.hidden = !showing;
+    nav.querySelectorAll("[data-study-tab]").forEach(function (btn) {
+      var selected = btn.getAttribute("data-study-tab") === ui.studyTab;
+      btn.setAttribute("aria-selected", selected ? "true" : "false");
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
   }
 
   function updateQuizHeadings() {
@@ -423,16 +445,28 @@
 
   function showView(view, shouldScroll, options) {
     var opts = options || {};
+    if (view === "pretest") ui.studyTab = "pretest";
+    if (view === "cards") ui.studyTab = "cards";
+    if ((view === "study" || view === "pretest" || view === "cards") && opts.updateHash === false) {
+      applyStudyTabFromHash(window.location.hash);
+    }
     var nextView = knownView(view);
     ui.view = nextView;
-    if (nextView === "pretest") ui.pretestMode = true;
+    if (nextView === "study" && ui.studyTab === "pretest") ui.pretestMode = true;
     if (nextView === "quiz") ui.pretestMode = false;
     document.querySelectorAll("[data-hub-page]").forEach(function (section) {
       var pages = String(section.getAttribute("data-hub-page") || "").split(/\s+/);
-      section.classList.toggle("hidden", pages.indexOf(nextView) === -1);
+      var visible = pages.indexOf(nextView) !== -1;
+      if (nextView === "study") {
+        visible = (ui.studyTab === "pretest" && pages.indexOf("pretest") !== -1)
+          || (ui.studyTab === "cards" && pages.indexOf("cards") !== -1);
+      }
+      section.classList.toggle("hidden", !visible);
     });
     updateQuizHeadings();
-    if (nextView === "quiz" || nextView === "pretest") renderQuiz();
+    if (nextView === "quiz" || (nextView === "study" && ui.studyTab === "pretest")) renderQuiz();
+    if (nextView === "study" && ui.studyTab === "cards") renderCards();
+    renderStudySubnav();
     renderNav();
     if (root.StudyPlatform && typeof root.StudyPlatform.onViewChange === "function") {
       root.StudyPlatform.onViewChange(nextView);
@@ -1227,7 +1261,7 @@
     ui.quizChoice = null;
     ui.retryMode = false;
     renderQuiz();
-    showView("pretest", true);
+    showView("study", true);
   }
 
   function renderAll() {
@@ -1263,11 +1297,24 @@
         ui.retryMode = false;
         renderQuiz();
       }
-      if (nextNav === "pretest") {
-        startPretest();
+      if (nextNav === "study") {
+        if (ui.studyTab === "pretest") {
+          startPretest();
+          return;
+        }
+        showView("study", true);
         return;
       }
       showView(nextNav, true);
+      return;
+    }
+    if (action === "study-tab") {
+      ui.studyTab = target.getAttribute("data-study-tab") === "cards" ? "cards" : "pretest";
+      if (ui.studyTab === "pretest") {
+        startPretest();
+        return;
+      }
+      showView("study", true);
       return;
     }
     if (action === "week") {
@@ -1338,7 +1385,8 @@
         ui.retryMode = false;
         renderQuiz();
       }
-      showView(nextView === "cards" ? "cards" : nextView, true);
+      if (nextView === "cards") ui.studyTab = "cards";
+      showView(nextView === "cards" ? "study" : nextView, true);
       return;
     }
     if (action === "quiz-filter") {
@@ -1531,6 +1579,7 @@
         if (root.StudyPlatform && typeof root.StudyPlatform.isHubVisible === "function" && !root.StudyPlatform.isHubVisible()) {
           return;
         }
+        if (hashedPage === "study") applyStudyTabFromHash(window.location.hash);
         showView(hashedPage, true, { updateHash: false });
       });
       window.addEventListener("popstate", function () {
@@ -1540,6 +1589,7 @@
         if (root.StudyPlatform && typeof root.StudyPlatform.isHubVisible === "function" && !root.StudyPlatform.isHubVisible()) {
           return;
         }
+        if (hashedPage === "study") applyStudyTabFromHash(window.location.hash);
         showView(hashedPage, true, { updateHash: false });
       });
       if (root.DrawerSwipe && typeof root.DrawerSwipe.bindHubDrawers === "function") {
@@ -1576,6 +1626,9 @@
     },
     currentView: function () {
       return ui.view;
+    },
+    currentStudyTab: function () {
+      return ui.studyTab;
     },
     pageFromHash: pageFromHash,
     hashForPage: hashForPage,
