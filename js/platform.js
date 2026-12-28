@@ -53,6 +53,7 @@
     editingCommentId: null,
     saveTimer: null,
     view: "landing",
+    userMenuOpen: false,
     inviteOpen: false,
     authBusy: false,
     isModerator: false,
@@ -707,6 +708,7 @@
 
   async function signOut() {
     explicitSignOut = true;
+    state.userMenuOpen = false;
     var fb = firebase();
     if (fb) {
       try { await fb.authMod.signOut(fb.auth); } catch (err) {}
@@ -1763,10 +1765,85 @@
     if (viewId === "board") loadGroupBoard();
   }
 
+  function closeUserMenu(restoreFocus) {
+    if (!state.userMenuOpen) return;
+    state.userMenuOpen = false;
+    var toggle = document.getElementById("user-menu-toggle");
+    var menu = document.getElementById("user-menu-dropdown");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    if (menu) menu.hidden = true;
+    if (restoreFocus && toggle) toggle.focus();
+  }
+
+  function openUserMenu() {
+    state.userMenuOpen = true;
+    var toggle = document.getElementById("user-menu-toggle");
+    var menu = document.getElementById("user-menu-dropdown");
+    if (toggle) toggle.setAttribute("aria-expanded", "true");
+    if (menu) {
+      menu.hidden = false;
+      var first = menu.querySelector("[role='menuitem']");
+      if (first) first.focus();
+    }
+  }
+
+  function toggleUserMenu() {
+    if (state.userMenuOpen) closeUserMenu(true);
+    else openUserMenu();
+  }
+
+  function renderHeaderUserMenu(container) {
+    var nickname = (state.profile && state.profile.nickname) || "Study";
+    var wrap = el("div", { className: "user-menu", id: "user-menu" });
+    wrap.appendChild(el("button", {
+      type: "button",
+      className: "user-chip",
+      id: "user-menu-toggle",
+      "data-platform": "toggle-user-menu",
+      "aria-haspopup": "menu",
+      "aria-expanded": state.userMenuOpen ? "true" : "false",
+      "aria-controls": "user-menu-dropdown",
+      "aria-label": "Account menu for " + nickname
+    }, [
+      avatarNode(state.profile, "avatar-sm"),
+      el("span", { className: "auth-nickname", text: nickname }),
+      el("span", { className: "user-chip-chevron", "aria-hidden": "true" })
+    ]));
+    var menu = el("div", {
+      className: "user-menu-dropdown",
+      id: "user-menu-dropdown",
+      role: "menu",
+      "aria-label": "Account"
+    }, [
+      el("button", {
+        type: "button",
+        className: "user-menu-item",
+        role: "menuitem",
+        "data-platform": "open-profile",
+        text: "Edit profile"
+      }),
+      el("button", {
+        type: "button",
+        className: "user-menu-item",
+        role: "menuitem",
+        "data-platform": "sign-out",
+        text: "Sign out"
+      })
+    ]);
+    menu.hidden = !state.userMenuOpen;
+    wrap.appendChild(menu);
+    container.appendChild(wrap);
+  }
+
   function renderAuthButtons(container) {
     if (!container) return;
     while (container.firstChild) container.removeChild(container.firstChild);
+    var headerAuth = container.id === "auth-actions";
     if (state.session) {
+      if (headerAuth) {
+        renderHeaderUserMenu(container);
+        return;
+      }
       container.appendChild(el("button", {
         type: "button",
         className: "profile-chip",
@@ -1784,13 +1861,15 @@
       }));
       return;
     }
+    if (headerAuth) state.userMenuOpen = false;
     container.appendChild(el("button", {
       type: "button",
-      className: "btn btn-google",
+      className: headerAuth ? "btn btn-google header-signin" : "btn btn-google",
       "data-platform": "sign-google",
       disabled: !state.firebaseReady,
       "aria-disabled": state.firebaseReady ? "false" : "true",
-      text: "Sign in with Google"
+      "aria-label": "Sign in with Google",
+      text: headerAuth ? "Sign in" : "Sign in with Google"
     }));
   }
 
@@ -2200,9 +2279,15 @@
   }
 
   async function onPlatformClick(event) {
+    var menuRoot = document.getElementById("user-menu");
+    if (state.userMenuOpen && menuRoot && !menuRoot.contains(event.target)) closeUserMenu(false);
     var target = event.target.closest("[data-platform]");
     if (!target) return;
     var action = target.getAttribute("data-platform");
+    if (action === "toggle-user-menu") {
+      toggleUserMenu();
+      return;
+    }
     if (action === "toggle-toolbar") setToolbarOpen(!state.toolbarOpen);
     if (action === "close-toolbar") setToolbarOpen(false);
     if (action === "toggle-progress") setProgressOpen(!state.progressOpen);
@@ -2232,7 +2317,10 @@
     }
     if (action === "delete-board") deleteBoardMember(target.getAttribute("data-id"));
     if (action === "sign-google") startGoogleSignIn();
-    if (action === "sign-out") signOut();
+    if (action === "sign-out") {
+      closeUserMenu(false);
+      signOut();
+    }
     if (action === "show-landing") showLanding();
     if (action === "show-groups") showGroupsHome();
     if (action === "show-manage") {
@@ -2262,7 +2350,10 @@
     }
     if (action === "open-help") openHubView("help");
     if (action === "open-board") openHubView("board");
-    if (action === "open-profile") openProfileDialog(false);
+    if (action === "open-profile") {
+      closeUserMenu(false);
+      openProfileDialog(false);
+    }
     if (action === "close-profile") closeProfileDialog();
     if (action === "post-question") postQuestion();
     if (action === "post-reply") postReply(target.getAttribute("data-id"));
@@ -2730,10 +2821,29 @@
     window.addEventListener("hashchange", applyHashRoute);
     window.addEventListener("popstate", applyHashRoute);
     document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && state.userMenuOpen) {
+        closeUserMenu(true);
+        return;
+      }
       if (event.key === "Escape" && state.inviteOpen) closeInvite();
       if (event.key === "Escape" && state.profileOpen && state.profileComplete) closeProfileDialog();
       if (event.key === "Escape" && state.progressOpen) setProgressOpen(false);
       if (event.key === "Escape" && state.toolbarOpen) setToolbarOpen(false);
+      if (event.key === "ArrowDown" && event.target && event.target.id === "user-menu-toggle" && !state.userMenuOpen) {
+        event.preventDefault();
+        openUserMenu();
+        return;
+      }
+      if (state.userMenuOpen && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        var items = Array.prototype.slice.call(document.querySelectorAll("#user-menu-dropdown [role='menuitem']"));
+        if (!items.length) return;
+        event.preventDefault();
+        var index = items.indexOf(document.activeElement);
+        var next = event.key === "ArrowDown"
+          ? items[(index + 1 + items.length) % items.length]
+          : items[(index - 1 + items.length) % items.length];
+        next.focus();
+      }
     });
     var inviteDialog = document.getElementById("invite-dialog");
     if (inviteDialog) {
@@ -2811,6 +2921,7 @@
     },
     closeProgress: function () { setProgressOpen(false); },
     closeToolbar: function () { setToolbarOpen(false); },
+    closeUserMenu: function () { closeUserMenu(false); },
     focusCourseDiscussion: focusCourseDiscussion
   };
 })(window);

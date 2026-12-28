@@ -1392,6 +1392,7 @@
     }
     var action = target.getAttribute("data-groups-action");
     if (action === "toggle-switcher") {
+      if (platform() && typeof platform().closeUserMenu === "function") platform().closeUserMenu();
       state.switcherOpen = !state.switcherOpen;
       renderSwitcher();
       return;
