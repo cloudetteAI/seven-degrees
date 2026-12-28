@@ -9,7 +9,9 @@
     members: [],
     privateConfig: null,
     activeGroup: null,
+    activeGroupId: "genai-leader",
     selectedPace: "",
+    switcherOpen: false,
     browseQuery: "",
     browseProvider: "all",
     browseCert: "all",
@@ -91,9 +93,89 @@
     throw new Error("copy failed");
   }
 
+  var ACTIVE_GROUP_KEY = "studyGroup.activeGroup.v1";
+
   function previewMode() {
     var api = platform();
     return !firebase() || (api && api.isPreview && api.isPreview());
+  }
+
+  function readActiveGroupId() {
+    try {
+      return String(localStorage.getItem(ACTIVE_GROUP_KEY) || groupsApi().FLAGSHIP_GROUP_ID);
+    } catch (err) {
+      return groupsApi().FLAGSHIP_GROUP_ID;
+    }
+  }
+
+  function writeActiveGroupId(groupId) {
+    state.activeGroupId = groupId || groupsApi().FLAGSHIP_GROUP_ID;
+    try { localStorage.setItem(ACTIVE_GROUP_KEY, state.activeGroupId); } catch (err) {}
+  }
+
+  function switcherGroups() {
+    var api = groupsApi();
+    var list = [];
+    var seen = {};
+    function add(group) {
+      if (!group || !group.id || seen[group.id] || group.status === "archived") return;
+      seen[group.id] = true;
+      list.push(group);
+    }
+    (state.myGroups || []).forEach(add);
+    if (!list.length) add(api.flagshipPreview(profile().nickname || "Host"));
+    var active = (state.myGroups || []).concat(state.groups || []).concat(state.allGroups || []).filter(function (group) {
+      return group && group.id === state.activeGroupId;
+    })[0];
+    add(active);
+    if (state.activeGroup) add(state.activeGroup);
+    return list;
+  }
+
+  function currentSwitcherGroup() {
+    var id = state.activeGroupId || readActiveGroupId();
+    var match = switcherGroups().filter(function (group) { return group.id === id; })[0];
+    if (match) return match;
+    if (state.activeGroup && state.activeGroup.id === id) return state.activeGroup;
+    return groupsApi().flagshipPreview(profile().nickname || "Host");
+  }
+
+  function closeSwitcher() {
+    state.switcherOpen = false;
+    var menu = document.getElementById("group-switcher-menu");
+    var toggle = document.getElementById("group-switcher-toggle");
+    if (menu) menu.hidden = true;
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+  }
+
+  function renderSwitcher() {
+    var label = document.getElementById("group-switcher-label");
+    var menu = document.getElementById("group-switcher-menu");
+    var toggle = document.getElementById("group-switcher-toggle");
+    if (!menu || !toggle) return;
+    var current = currentSwitcherGroup();
+    if (label) label.textContent = groupsApi().switcherLabel(current);
+    while (menu.firstChild) menu.removeChild(menu.firstChild);
+    switcherGroups().forEach(function (group) {
+      var selected = group.id === (current && current.id);
+      menu.appendChild(el("button", {
+        type: "button",
+        className: "group-switcher-option" + (selected ? " is-selected" : ""),
+        role: "option",
+        "aria-selected": selected ? "true" : "false",
+        "data-groups-action": "select-group",
+        "data-group-id": group.id,
+        text: groupsApi().switcherLabel(group)
+      }));
+    });
+    menu.appendChild(el("button", {
+      type: "button",
+      className: "group-switcher-option group-switcher-browse",
+      "data-groups-action": "browse-or-create",
+      text: "+ Browse or Create Group"
+    }));
+    menu.hidden = !state.switcherOpen;
+    toggle.setAttribute("aria-expanded", state.switcherOpen ? "true" : "false");
   }
 
   function seedPreview() {
@@ -204,6 +286,7 @@
       }
     }
     state.myGroups = mine;
+    if (!state.activeGroupId) writeActiveGroupId(readActiveGroupId());
   }
 
   async function loadAllGroups() {
@@ -962,6 +1045,19 @@
       var time = el("input", { className: "search-field", id: "groups-host-time", type: "time" });
       time.value = (group.callSchedule && group.callSchedule.time) || "18:00";
       form.appendChild(time);
+      form.appendChild(el("label", { for: "groups-host-tz", text: "Timezone" }));
+      var hostTz = el("select", { className: "search-field chat-select", id: "groups-host-tz" });
+      ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC", "Europe/London", "Asia/Kolkata"].forEach(function (zone) {
+        hostTz.appendChild(el("option", { value: zone, text: zone }));
+      });
+      var hostZone = (group.callSchedule && group.callSchedule.timezone) || localZone();
+      var hasHostZone = false;
+      Array.prototype.forEach.call(hostTz.options, function (option) {
+        if (option.value === hostZone) hasHostZone = true;
+      });
+      if (!hasHostZone) hostTz.appendChild(el("option", { value: hostZone, text: hostZone }));
+      hostTz.value = hostZone;
+      form.appendChild(hostTz);
       form.appendChild(el("label", { for: "groups-host-url", text: "Meeting link" }));
       var url = el("input", { className: "search-field", id: "groups-host-url", type: "url" });
       url.value = (state.privateConfig && state.privateConfig.videoCallUrl) || "";
@@ -981,6 +1077,146 @@
     view.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
     var hostCall = document.getElementById("groups-host-call");
     if (hostCall) hostCall.checked = group.hostVideoCall === true;
+  }
+
+  function isMemberOf(groupId) {
+    return (state.myGroups || []).some(function (group) { return group && group.id === groupId; });
+  }
+
+  function renderHostControls(rootNode, group, prefix) {
+    var host = el("section", { className: "card", id: prefix + "-host-controls" }, [el("h2", { text: "Host controls" })]);
+    var form = el("form", { id: prefix + "-host-form", className: "group-form" });
+    form.appendChild(el("label", { for: prefix + "-host-name", text: "Group name" }));
+    var nameInput = el("input", { className: "search-field", id: prefix + "-host-name", maxlength: "80" });
+    nameInput.value = group.name || "";
+    form.appendChild(nameInput);
+    form.appendChild(el("label", { for: prefix + "-host-visibility", text: "Visibility" }));
+    var vis = el("select", { className: "search-field chat-select", id: prefix + "-host-visibility" }, [
+      el("option", { value: "public", text: "Public / Searchable" }),
+      el("option", { value: "private", text: "Private (invite code only)" })
+    ]);
+    vis.value = group.visibility || "public";
+    form.appendChild(vis);
+    form.appendChild(el("label", { className: "group-radio" }, [
+      el("input", { type: "checkbox", id: prefix + "-host-call" }),
+      " Host a biweekly Sunday video call"
+    ]));
+    form.appendChild(el("label", { for: prefix + "-host-time", text: "Sunday time" }));
+    var time = el("input", { className: "search-field", id: prefix + "-host-time", type: "time" });
+    time.value = (group.callSchedule && group.callSchedule.time) || "18:00";
+    form.appendChild(time);
+    form.appendChild(el("label", { for: prefix + "-host-tz", text: "Timezone" }));
+    var hostTz = el("select", { className: "search-field chat-select", id: prefix + "-host-tz" });
+    ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC", "Europe/London", "Asia/Kolkata"].forEach(function (zone) {
+      hostTz.appendChild(el("option", { value: zone, text: zone }));
+    });
+    var hostZone = (group.callSchedule && group.callSchedule.timezone) || localZone();
+    var hasHostZone = false;
+    Array.prototype.forEach.call(hostTz.options, function (option) {
+      if (option.value === hostZone) hasHostZone = true;
+    });
+    if (!hasHostZone) hostTz.appendChild(el("option", { value: hostZone, text: hostZone }));
+    hostTz.value = hostZone;
+    form.appendChild(hostTz);
+    form.appendChild(el("label", { for: prefix + "-host-url", text: "Meeting link" }));
+    var url = el("input", { className: "search-field", id: prefix + "-host-url", type: "url" });
+    url.value = (state.privateConfig && state.privateConfig.videoCallUrl) || "";
+    form.appendChild(url);
+    form.appendChild(el("p", { className: "group-meta", text: "Invite code: " + (group.inviteCode || "") }));
+    form.appendChild(el("button", { type: "submit", className: "btn btn-primary", text: "Save group details" }));
+    host.appendChild(form);
+    host.appendChild(el("div", { className: "invite-actions" }, [
+      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }),
+      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "rotate-invite", "data-group-id": group.id, text: "Rotate invite code" }),
+      el("button", { type: "button", className: "btn btn-danger", "data-groups-action": "archive-group", "data-group-id": group.id, text: "Archive group" })
+    ]));
+    rootNode.appendChild(host);
+    var hostCall = document.getElementById(prefix + "-host-call");
+    if (hostCall) hostCall.checked = group.hostVideoCall === true;
+  }
+
+  function renderManage() {
+    var view = document.getElementById("group-manage-view");
+    if (!view) return;
+    var showing = document.body.classList.contains("is-manage");
+    view.hidden = !showing;
+    if (!showing) return;
+    while (view.firstChild) view.removeChild(view.firstChild);
+    var api = groupsApi();
+    var cat = catalog();
+    var user = session();
+    var group = state.activeGroup || currentSwitcherGroup();
+    var isHost = Boolean(user && group && group.hostUid === user.uid);
+    var canManage = isHost || isAdmin();
+    var member = Boolean(group && isMemberOf(group.id));
+    view.appendChild(el("p", { className: "eyebrow", text: "Group Management" }));
+    view.appendChild(el("h1", { id: "group-manage-title", text: group ? group.name : "Study group" }));
+    if (!group) {
+      view.appendChild(el("p", { className: "empty-state", text: "Open a study group to manage it." }));
+      view.appendChild(el("button", { type: "button", className: "btn btn-primary", "data-groups-action": "browse-or-create", text: "Browse or Create Group" }));
+      return;
+    }
+    view.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · " + api.spotsLabel(group) }));
+    var status = !user
+      ? "You are browsing without an account."
+      : (isHost ? "You host this group." : (member ? "You are a member of this group." : (isAdmin() ? "You are viewing this group as Super Admin." : "You are not a member of this group.")));
+    view.appendChild(el("p", { className: "section-copy", text: status }));
+    var details = el("section", { className: "card" }, [
+      el("h2", { text: "Group details" }),
+      el("p", { className: "group-meta", text: (group.visibility === "private" ? "Private" : "Public") + " · " + (group.status || "open") }),
+      el("p", { className: "group-meta", text: "Pace options: " + ((cat && cat.pacesForCert(group.certId)) || []).map(function (pace) { return pace.label; }).join(", ") }),
+      el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" }),
+      el("p", { className: "group-meta", text: "Host " + (group.hostDisplayName || "Host") })
+    ]);
+    if (member || canManage) {
+      details.appendChild(el("p", { className: "group-meta", text: "Invite code: " + (group.inviteCode || "Available after you join") }));
+      details.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }));
+    } else if (group.visibility === "public") {
+      details.appendChild(el("p", { className: "privacy-note", text: "Join this public group to use the invite link and member tools." }));
+    }
+    view.appendChild(details);
+    if (state.members.length && (member || canManage)) {
+      var roster = el("section", { className: "card" }, [el("h2", { text: "Members" })]);
+      state.members.forEach(function (item) {
+        var row = el("div", { className: "group-member-row" }, [
+          el("span", { text: (item.nickname || "Study") + (item.role === "host" ? " · Host" : "") })
+        ]);
+        if (canManage && item.uid !== group.hostUid) {
+          row.appendChild(el("button", {
+            type: "button",
+            className: "btn btn-ghost",
+            "data-groups-action": "remove-member",
+            "data-uid": item.uid,
+            text: "Remove"
+          }));
+        }
+        roster.appendChild(row);
+      });
+      view.appendChild(roster);
+    }
+    if (canManage) renderHostControls(view, group, "manage");
+    var actions = el("div", { className: "invite-actions" });
+    actions.appendChild(el("button", {
+      type: "button",
+      className: "btn btn-primary",
+      "data-groups-action": "open-group",
+      "data-group-id": group.id,
+      text: "Open this study group"
+    }));
+    if (user && member && !isHost && group.id !== api.FLAGSHIP_GROUP_ID) {
+      actions.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "leave-group", text: "Leave group" }));
+    }
+    actions.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "create-own-group", text: "Create your own study group" }));
+    if (!user) {
+      actions.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-platform": "sign-google", text: "Sign in with Google" }));
+    }
+    view.appendChild(actions);
+    if (isAdmin()) {
+      var admin = el("section", { className: "card", id: "manage-all-groups" });
+      renderAdmin(admin);
+      view.appendChild(admin);
+    }
+    view.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
   }
 
   function renderHome() {
@@ -1003,9 +1239,29 @@
     }
   }
 
+  function renderAppNav() {
+    var current = document.body.classList.contains("is-manage")
+      ? "manage"
+      : (document.body.classList.contains("is-groups") || document.body.classList.contains("is-group-detail")
+        ? "groups"
+        : (document.body.classList.contains("is-hub") ? "hub" : "home"));
+    document.querySelectorAll("[data-app-nav]").forEach(function (btn) {
+      var selected = btn.getAttribute("data-app-nav") === current;
+      if (selected) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
+    });
+  }
+
+  function renderChrome() {
+    renderSwitcher();
+    renderAppNav();
+  }
+
   function render() {
+    renderChrome();
     renderHome();
     renderDetail();
+    renderManage();
   }
 
   async function refresh() {
@@ -1018,22 +1274,26 @@
     } catch (err) {
       seedPreview();
     }
+    if (!state.activeGroupId) writeActiveGroupId(readActiveGroupId());
+    try { await loadGroupDetail(state.activeGroupId); } catch (err) {}
     state.loading = false;
     render();
   }
 
   function showTab(tab) {
     state.tab = tab || "mine";
-    state.activeGroup = null;
     document.body.classList.remove("is-group-detail");
     if (platform() && platform().showGroupsHome) platform().showGroupsHome();
     render();
   }
 
   async function openGroup(groupId) {
+    writeActiveGroupId(groupId);
+    closeSwitcher();
     if (groupId === groupsApi().FLAGSHIP_GROUP_ID && platform() && platform().showHub) {
       try { await loadGroupDetail(groupId); } catch (err) {}
       platform().showHub("overview");
+      render();
       return;
     }
     await loadGroupDetail(groupId);
@@ -1041,6 +1301,34 @@
     document.body.classList.add("is-group-detail");
     if (platform() && platform().showGroupDetail) platform().showGroupDetail(groupId);
     render();
+  }
+
+  async function selectGroup(groupId) {
+    writeActiveGroupId(groupId);
+    closeSwitcher();
+    await loadGroupDetail(groupId);
+    state.selectedPace = catalog().defaultPace((state.activeGroup && state.activeGroup.certId) || "genai-leader");
+    if (document.body.classList.contains("is-manage") && platform() && platform().showGroupManagement) {
+      platform().showGroupManagement();
+      render();
+      return;
+    }
+    await openGroup(groupId);
+  }
+
+  async function showManagement() {
+    closeSwitcher();
+    var groupId = state.activeGroupId || readActiveGroupId();
+    writeActiveGroupId(groupId);
+    try { await loadGroupDetail(groupId); } catch (err) {}
+    document.body.classList.remove("is-group-detail");
+    if (platform() && platform().showGroupManagement) platform().showGroupManagement();
+    render();
+  }
+
+  async function openActiveHub() {
+    var groupId = state.activeGroupId || readActiveGroupId();
+    await openGroup(groupId);
   }
 
   function readCreateForm() {
@@ -1072,16 +1360,55 @@
         weekday: "sunday",
         intervalWeeks: 2,
         time: (document.getElementById("groups-host-time") || {}).value,
-        timezone: (state.activeGroup && state.activeGroup.callSchedule && state.activeGroup.callSchedule.timezone) || localZone()
+        timezone: (document.getElementById("groups-host-tz") || {}).value || (state.activeGroup && state.activeGroup.callSchedule && state.activeGroup.callSchedule.timezone) || localZone()
       } : null,
       videoCallUrl: (document.getElementById("groups-host-url") || {}).value
     };
   }
 
+  function readManageHostForm() {
+    var callOn = document.getElementById("manage-host-call");
+    return {
+      name: (document.getElementById("manage-host-name") || {}).value,
+      visibility: (document.getElementById("manage-host-visibility") || {}).value,
+      hostVideoCall: Boolean(callOn && callOn.checked),
+      callSchedule: callOn && callOn.checked ? {
+        weekday: "sunday",
+        intervalWeeks: 2,
+        time: (document.getElementById("manage-host-time") || {}).value,
+        timezone: (document.getElementById("manage-host-tz") || {}).value || localZone()
+      } : null,
+      videoCallUrl: (document.getElementById("manage-host-url") || {}).value
+    };
+  }
+
   async function onClick(event) {
+    var switcher = document.getElementById("group-switcher");
+    if (state.switcherOpen && switcher && !switcher.contains(event.target)) closeSwitcher();
     var target = event.target.closest("[data-groups-action]");
-    if (!target) return;
+    if (!target) {
+      if (state.switcherOpen) renderSwitcher();
+      return;
+    }
     var action = target.getAttribute("data-groups-action");
+    if (action === "toggle-switcher") {
+      state.switcherOpen = !state.switcherOpen;
+      renderSwitcher();
+      return;
+    }
+    if (action === "select-group") {
+      try { await selectGroup(target.getAttribute("data-group-id")); } catch (err) { setFeedback("Could not switch study groups."); }
+      return;
+    }
+    if (action === "browse-or-create") {
+      closeSwitcher();
+      showTab(isSignedIn() ? "browse" : "browse");
+      return;
+    }
+    if (action === "create-own-group") {
+      showTab("create");
+      return;
+    }
     if (action === "show-tab") showTab(target.getAttribute("data-tab"));
     if (action === "toggle-open-only") {
       state.browseOpenOnly = !state.browseOpenOnly;
@@ -1139,6 +1466,10 @@
       event.preventDefault();
       try { await saveHostSettings(state.activeGroup.id, readHostForm()); } catch (err) { setFeedback("Could not save group details."); }
     }
+    if (event.target && event.target.id === "manage-host-form") {
+      event.preventDefault();
+      try { await saveHostSettings(state.activeGroup.id, readManageHostForm()); } catch (err) { setFeedback("Could not save group details."); }
+    }
   }
 
   function onInput(event) {
@@ -1186,9 +1517,16 @@
     document.addEventListener("submit", onSubmit);
     document.addEventListener("input", onInput);
     document.addEventListener("change", onChange);
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && state.switcherOpen) {
+        closeSwitcher();
+        renderSwitcher();
+      }
+    });
   }
 
   async function boot() {
+    writeActiveGroupId(readActiveGroupId());
     bind();
     await refresh();
     await handleInviteFromUrl();
@@ -1198,8 +1536,13 @@
     boot: boot,
     refresh: refresh,
     render: render,
+    renderSwitcher: renderSwitcher,
+    renderChrome: renderChrome,
     showTab: showTab,
     openGroup: openGroup,
+    openActiveHub: openActiveHub,
+    showManagement: showManagement,
+    selectGroup: selectGroup,
     state: state
   };
 })(window);

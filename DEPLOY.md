@@ -19,6 +19,22 @@ Do **not** commit service-account keys or other private credentials. The Firebas
 
 ## Deploy
 
+Pushes to `main` can auto-deploy **Firebase Hosting only** through [`.github/workflows/firebase-hosting-deploy.yml`](.github/workflows/firebase-hosting-deploy.yml). That workflow never deploys Firestore rules. Add the repository secret `FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5` (the Firebase service-account JSON) before the first live deploy. If the secret is missing, the workflow skips the deploy step instead of failing.
+
+Firestore rules stay a manual step so security rules never change silently:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore --project ai-study-group-hub-17fe5
+```
+
+Manual Hosting deploy:
+
+```bash
+npx -y firebase-tools@latest deploy --only hosting --project ai-study-group-hub-17fe5
+```
+
+Full Hosting + Firestore deploy:
+
 ```bash
 npx -y firebase-tools@latest deploy --only hosting,firestore --project ai-study-group-hub-17fe5
 ```
