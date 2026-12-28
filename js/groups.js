@@ -169,6 +169,12 @@
     });
   }
 
+  function hostLabel(group) {
+    var name = String((group && group.hostDisplayName) || "").replace(/\s+/g, " ").trim();
+    if (!name || /^host$/i.test(name)) return "Host";
+    return "Host " + name;
+  }
+
   function switcherLabel(group) {
     if (!group || group.id === FLAGSHIP_GROUP_ID) return "Group #1 · Generative AI Leader";
     var cert = catalog() && catalog().getCert(group.certId);
@@ -280,6 +286,7 @@
     parseInviteSearch: parseInviteSearch,
     inviteLink: inviteLink,
     filterPublicGroups: filterPublicGroups,
+    hostLabel: hostLabel,
     switcherLabel: switcherLabel,
     flagshipPreview: flagshipPreview,
     validateCreateInput: validateCreateInput,

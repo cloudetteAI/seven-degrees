@@ -146,6 +146,8 @@ describe("Group membership cap and invite helpers", () => {
   it("labels the flagship group for the top-bar switcher", () => {
     const { StudyGroups } = loadGroupsRuntime();
     assert.equal(StudyGroups.switcherLabel(StudyGroups.flagshipPreview("Host")), "Group #1 · Generative AI Leader");
+    assert.equal(StudyGroups.hostLabel(StudyGroups.flagshipPreview("Host")), "Host");
+    assert.equal(StudyGroups.hostLabel({ hostDisplayName: "Bee" }), "Host Bee");
     assert.equal(
       StudyGroups.switcherLabel({ id: "aws-circle", name: "Cloud Circle", certId: "aws-saa" }),
       "Cloud Circle · AWS Certified Solutions Architect – Associate"

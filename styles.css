@@ -1289,6 +1289,11 @@ body.is-hub .platform-top {
   flex-wrap: wrap;
 }
 
+body.is-hub .group-switcher {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
 #auth-actions {
   flex: 0 0 auto;
   flex-wrap: nowrap;

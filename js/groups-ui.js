@@ -689,7 +689,7 @@
       el("p", { className: "section-kicker", text: group.provider || "" }),
       el("h3", { text: group.name }),
       el("p", { className: "section-copy", text: certName(group.certId) }),
-      el("p", { className: "group-meta", text: api.spotsLabel(group) + " · Host " + (group.hostDisplayName || "Host") }),
+      el("p", { className: "group-meta", text: api.spotsLabel(group) + " · " + api.hostLabel(group) }),
       el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" })
     ]);
     var actions = el("div", { className: "invite-actions" });
@@ -1166,7 +1166,7 @@
       el("p", { className: "group-meta", text: (group.visibility === "private" ? "Private" : "Public") + " · " + (group.status || "open") }),
       el("p", { className: "group-meta", text: "Pace options: " + ((cat && cat.pacesForCert(group.certId)) || []).map(function (pace) { return pace.label; }).join(", ") }),
       el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" }),
-      el("p", { className: "group-meta", text: "Host " + (group.hostDisplayName || "Host") })
+      el("p", { className: "group-meta", text: api.hostLabel(group) })
     ]);
     if (member || canManage) {
       details.appendChild(el("p", { className: "group-meta", text: "Invite code: " + (group.inviteCode || "Available after you join") }));

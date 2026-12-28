@@ -313,21 +313,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228d",
-      "js/redirect.js?v=20261228d",
-      "js/firebase-init.js?v=20261228d",
-      "js/cyborg-avatar.js?v=20261228d",
-      "js/drawer-swipe.js?v=20261228d",
-      "js/hub-pages.js?v=20261228d",
-      "js/cert-catalog.js?v=20261228d",
-      "js/groups.js?v=20261228d",
-      "js/groups-ui.js?v=20261228d",
-      "app.js?v=20261228d"
+      "styles.css?v=20261228e",
+      "js/redirect.js?v=20261228e",
+      "js/firebase-init.js?v=20261228e",
+      "js/cyborg-avatar.js?v=20261228e",
+      "js/drawer-swipe.js?v=20261228e",
+      "js/hub-pages.js?v=20261228e",
+      "js/cert-catalog.js?v=20261228e",
+      "js/groups.js?v=20261228e",
+      "js/groups-ui.js?v=20261228e",
+      "app.js?v=20261228e"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228d/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228d/);
+    assert.match(privacy, /styles\.css\?v=20261228e/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228e/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
