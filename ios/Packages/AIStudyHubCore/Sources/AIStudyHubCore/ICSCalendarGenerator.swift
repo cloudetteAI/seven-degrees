@@ -27,7 +27,7 @@ public enum ICSCalendarGenerator {
             [
                 "BEGIN:VCALENDAR",
                 "VERSION:2.0",
-                "PRODID:-//AI Study Group//Plan//EN",
+                "PRODID:-//7 Degrees: AI Study Groups//Plan//EN",
                 "CALSCALE:GREGORIAN",
                 events.joined(separator: "\r\n"),
                 "END:VCALENDAR",

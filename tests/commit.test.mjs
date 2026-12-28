@@ -408,7 +408,8 @@ describe("Do you want to commit UI", () => {
     const welcome = app.sandbox.StudyPace.emailPlanBody(pace, quote);
     const reminder = app.sandbox.StudyPace.reminderEmailBody(pace, quote);
     assert.match(welcome, new RegExp(quote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    assert.match(reminder, /weekly AI Study Group reminder/);
+    assert.match(reminder, /weekly 7 Degrees reminder/);
+    assert.match(welcome, /7 Degrees: AI Study Groups/);
     assert.match(reminder, /4-Week Pace/);
     assert.ok(app.sandbox.StudyPace.coachQuotes.length >= 4);
     assert.match(read("js/platform.js"), /collection\(fb\.db, "commitments"\)/);

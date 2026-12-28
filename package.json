@@ -2,7 +2,7 @@
   "name": "ai-study-queens",
   "private": true,
   "type": "module",
-  "description": "7 Degrees: AI Study Groups, a multi-course study hub for the AI Study Group, with Google Cloud Generative AI Leader as Course 1",
+  "description": "7 Degrees: AI Study Groups, a multi-course study hub, with Google Cloud Generative AI Leader as Course 1",
   "scripts": {
     "test": "node --test infra/tests/*.test.mjs tests/*.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-ai-study-hub \"node --test tests/rules/*.test.mjs\"",

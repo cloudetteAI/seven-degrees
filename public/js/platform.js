@@ -2561,19 +2561,20 @@
   }
 
   function inviteMessage() {
-    return "Join me in the AI Study Group. We're currently studying for Google Cloud Generative AI Leader with the Google Skills track: " + siteUrl();
+    return "Join me on 7 Degrees: AI Study Groups. Study AI, cloud & tech certs together. We're currently studying for Google Cloud Generative AI Leader with the Google Skills track: " + siteUrl() + " Six degrees separate us. The seventh is the one where we learn together.";
   }
 
   function inviteEmailBody() {
     return [
       "Hi,",
       "",
-      "I'm studying with a small group in the AI Study Group.",
+      "I'm studying with a small group on 7 Degrees: AI Study Groups.",
+      "Study AI, cloud & tech certs together.",
       "We are currently studying for Google Cloud Generative AI Leader, following the Google Skills track.",
       "",
       "Join us here: " + siteUrl(),
       "",
-      "See you in the study group."
+      "Six degrees separate us. The seventh is the one where we learn together."
     ].join("\n");
   }
 
@@ -2604,7 +2605,7 @@
       return;
     }
     var href = "mailto:" + (email ? encodeURIComponent(email) : "") +
-      "?subject=" + encodeURIComponent("Join me in the AI Study Group — Generative AI Leader") +
+      "?subject=" + encodeURIComponent("Join me on 7 Degrees: Generative AI Leader study group") +
       "&body=" + encodeURIComponent(inviteEmailBody());
     window.location.href = href;
     setInviteFeedback(target, "Opening your mail app with a ready-to-send invite.");

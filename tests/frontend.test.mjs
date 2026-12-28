@@ -17,10 +17,12 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(index, /property="og:description" content="Study AI, cloud &amp; tech certs together\."/);
     assert.match(html, /7 Degrees: AI Study Groups/);
     assert.match(html, /Study AI, cloud &amp; tech certs together\./);
-    assert.match(html, /AI Study Group/);
+    assert.match(html, /7 Degrees: AI Study Groups/);
     assert.match(platform, /"7 Degrees: AI Study Groups \(Beta\)"/);
-    assert.doesNotMatch(index + privacy, /AI Study Hub|The Hive/);
-    assert.match(platform, /Join me in the AI Study Group/);
+    assert.doesNotMatch(index + privacy, /AI Study Hub|The Hive|the AI Study Group|Join me in the AI Study Group/);
+    assert.match(platform, /Join me on 7 Degrees: Generative AI Leader study group/);
+    assert.match(platform, /Study AI, cloud & tech certs together/);
+    assert.match(platform, /Six degrees separate us\. The seventh is the one where we learn together\./);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
     assert.match(html, /Study Zoom/);
@@ -317,21 +319,21 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228m",
-      "js/redirect.js?v=20261228m",
-      "js/firebase-init.js?v=20261228m",
-      "js/cyborg-avatar.js?v=20261228m",
-      "js/drawer-swipe.js?v=20261228m",
-      "js/hub-pages.js?v=20261228m",
-      "js/cert-catalog.js?v=20261228m",
-      "js/groups.js?v=20261228m",
-      "js/groups-ui.js?v=20261228m",
-      "app.js?v=20261228m"
+      "styles.css?v=20261228n",
+      "js/redirect.js?v=20261228n",
+      "js/firebase-init.js?v=20261228n",
+      "js/cyborg-avatar.js?v=20261228n",
+      "js/drawer-swipe.js?v=20261228n",
+      "js/hub-pages.js?v=20261228n",
+      "js/cert-catalog.js?v=20261228n",
+      "js/groups.js?v=20261228n",
+      "js/groups-ui.js?v=20261228n",
+      "app.js?v=20261228n"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228m/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228m/);
+    assert.match(privacy, /styles\.css\?v=20261228n/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228n/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );

@@ -87,7 +87,7 @@
 
   function planLines(pace) {
     var lines = [
-      "AI Study Group",
+      "7 Degrees: AI Study Groups",
       "Currently studying for: Google Cloud Generative AI Leader",
       "Selected pace: " + pace.label + " (" + pace.hoursLabel + ")",
       "Kickoff: December 24, 2026",
@@ -125,21 +125,29 @@
     return [
       quote || randomCoachQuote(),
       "",
+      "Study AI, cloud & tech certs together.",
+      "",
       planText(pace),
       "",
-      "Want to stop weekly reminders? Reply to this email and we'll take you off the list."
+      "Want to stop weekly reminders? Reply to this email and we'll take you off the list.",
+      "",
+      "Six degrees separate us. The seventh is the one where we learn together."
     ].join("\n");
   }
 
   function reminderEmailBody(pace, quote) {
     return [
-      "Your weekly AI Study Group reminder.",
+      "Your weekly 7 Degrees reminder.",
+      "",
+      "Study AI, cloud & tech certs together.",
       "",
       quote || randomCoachQuote(),
       "",
       planText(pace),
       "",
-      "Want to stop these emails? Reply and we'll take you off the list."
+      "Want to stop these emails? Reply and we'll take you off the list.",
+      "",
+      "Six degrees separate us. The seventh is the one where we learn together."
     ].join("\n");
   }
 
@@ -188,7 +196,7 @@
     return [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//AI Study Group//Plan//EN",
+      "PRODID:-//7 Degrees: AI Study Groups//Plan//EN",
       "CALSCALE:GREGORIAN",
       events.join("\r\n"),
       "END:VCALENDAR",
@@ -249,7 +257,7 @@
 
   function mailtoHref(email, pace, quote) {
     return "mailto:" + (email ? encodeURIComponent(email) : "") +
-      "?subject=" + encodeURIComponent("My AI Study Group plan · " + pace.label) +
+      "?subject=" + encodeURIComponent("My 7 Degrees plan · " + pace.label) +
       "&body=" + encodeURIComponent(emailPlanBody(pace, quote));
   }
 

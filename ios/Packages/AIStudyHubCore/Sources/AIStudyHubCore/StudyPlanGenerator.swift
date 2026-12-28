@@ -173,7 +173,7 @@ public enum StudyPlanGenerator {
                 items: [
                     "\(platform) module for week \(week)",
                     "Practice questions for this week's objectives",
-                    "Share one takeaway with the AI Study Group"
+                    "Share one takeaway with 7 Degrees"
                 ]
             )
         }
