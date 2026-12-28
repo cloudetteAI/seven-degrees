@@ -1,0 +1,10 @@
+GoogleService-Info.plist
+AIStudyHubApp/GoogleService-Info.plist
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+Packages/AIStudyHubCore/.build/
+.DS_Store

@@ -1,0 +1,4 @@
+// Copy values from GoogleService-Info.plist after you download it from Firebase.
+// Leave placeholders in git. Do not commit real client IDs if your team treats them as secrets.
+GOOGLE_CLIENT_ID = YOUR_IOS_CLIENT_ID.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.YOUR_REVERSED_CLIENT_ID
