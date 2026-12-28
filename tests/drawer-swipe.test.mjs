@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import vm from "node:vm";
+import { readRepo } from "./repo-path.mjs";
 
 function loadHelper() {
   const sandbox = {
@@ -15,7 +15,7 @@ function loadHelper() {
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(readFileSync(new URL("../js/drawer-swipe.js", import.meta.url), "utf8"), sandbox);
+  vm.runInContext(readRepo("js/drawer-swipe.js"), sandbox);
   return sandbox.DrawerSwipe;
 }
 

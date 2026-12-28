@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import vm from "node:vm";
-
-function read(path) {
-  return readFileSync(new URL("../" + path, import.meta.url), "utf8");
-}
+import { readRepo as read } from "./repo-path.mjs";
 
 function loadGroupsRuntime() {
   const context = { window: {}, globalThis: {}, Intl, URL, URLSearchParams, crypto: { getRandomValues(bytes) { for (let i = 0; i < bytes.length; i += 1) bytes[i] = i + 3; return bytes; } } };

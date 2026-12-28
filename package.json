@@ -5,7 +5,7 @@
   "description": "Multi-course AI Study Hub for the AI Study Group, with Google Cloud Generative AI Leader as Course 1",
   "scripts": {
     "test": "node --test infra/tests/*.test.mjs tests/*.test.mjs",
-    "check": "node --check app.js && node --check js/platform.js && node --check js/firebase-init.js && node --check js/redirect.js && node --check js/pace.js && node --check js/pretest.js && node --check js/catalog.js && node --check js/cert-catalog.js && node --check js/groups.js && node --check js/groups-ui.js && node --check js/course-genai-leader.js && node --check js/cyborg-avatar.js && node --check js/drawer-swipe.js && node --check js/hub-pages.js && node --check js/main.js",
-    "serve": "python3 -m http.server 8080"
+    "check": "node --check public/app.js && node --check public/js/platform.js && node --check public/js/firebase-init.js && node --check public/js/redirect.js && node --check public/js/pace.js && node --check public/js/pretest.js && node --check public/js/catalog.js && node --check public/js/cert-catalog.js && node --check public/js/groups.js && node --check public/js/groups-ui.js && node --check public/js/course-genai-leader.js && node --check public/js/cyborg-avatar.js && node --check public/js/drawer-swipe.js && node --check public/js/hub-pages.js && node --check public/js/main.js",
+    "serve": "python3 -m http.server 8080 --directory public"
   }
 }
