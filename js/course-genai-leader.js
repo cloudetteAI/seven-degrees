@@ -36,7 +36,13 @@
     overview: {
       certificationUrl: "https://cloud.google.com/learn/certification/generative-ai-leader",
       sampleQuestionsUrl: "https://forms.gle/soztS7Q74AXBncATA",
-      pretestQuestionIds: ["q1", "q2", "q6", "q7", "q12", "q13", "q17", "q18"],
+      pretestQuestionIds: [
+        "q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9", "q10",
+        "q11", "q12", "q13", "q14", "q15", "q16", "q17", "q18", "q19", "q20",
+        "q21", "q22", "q23", "q24", "q25", "q26", "q27", "q28", "q29", "q30",
+        "q31", "q32", "q33", "q34", "q35", "q36", "q37", "q38", "q39", "q40",
+        "q41", "q42", "q43", "q44", "q45", "q46", "q47", "q48", "q49", "q50"
+      ],
       studyHours: {
         totalLabel: "13h 50m",
         skillsLabel: "7h 45m",
@@ -725,6 +731,422 @@
         ],
         answer: 1,
         explanation: "Responsible AI includes privacy, anonymization, and pseudonymization. Accountability, fairness, and explainability still apply, and HITL is appropriate for high-stakes clinical use."
+      },
+      {
+        id: "q19",
+        domain: "d1",
+        prompt: "Which statement best describes a foundation model?",
+        choices: [
+          "A small model trained for one narrow spreadsheet task",
+          "A large model trained on broad data that can be adapted to many tasks",
+          "A rules list that never uses training data",
+          "A dashboard that only stores finished reports"
+        ],
+        answer: 1,
+        explanation: "Foundation models are trained on broad data and then adapted. That is different from a single-purpose model built for only one job."
+      },
+      {
+        id: "q20",
+        domain: "d1",
+        prompt: "A team wants images created from text descriptions. Which model type is designed for that generation pattern?",
+        choices: [
+          "A diffusion model such as Imagen",
+          "A relational database index",
+          "A spreadsheet pivot table",
+          "An unlabeled clustering job with no output"
+        ],
+        answer: 0,
+        explanation: "Diffusion models generate images by starting from noise and refining toward the prompt. Imagen is Google's text-to-image diffusion model."
+      },
+      {
+        id: "q21",
+        domain: "d1",
+        prompt: "Which learning type improves a system by rewarding useful actions and penalizing poor ones?",
+        choices: [
+          "Supervised learning",
+          "Unsupervised learning",
+          "Reinforcement learning",
+          "Manual copy-and-paste"
+        ],
+        answer: 2,
+        explanation: "Reinforcement learning uses rewards and penalties. Supervised learning uses labeled examples. Unsupervised learning finds patterns without labels."
+      },
+      {
+        id: "q22",
+        domain: "d1",
+        prompt: "What is the main job of prompt engineering?",
+        choices: [
+          "Buying more GPUs without changing the request",
+          "Writing and refining the instructions and context given to a model",
+          "Deleting the training dataset after launch",
+          "Replacing evaluation with a random slogan"
+        ],
+        answer: 1,
+        explanation: "Prompt engineering is the practice of shaping the input so the model produces a more useful output. Prompt tuning is a related customization method."
+      },
+      {
+        id: "q23",
+        domain: "d1",
+        prompt: "Which sequence matches the usual machine learning lifecycle?",
+        choices: [
+          "Deploy first, then collect data, then skip monitoring",
+          "Data ingestion, data preparation, training, deployment, and model management",
+          "Write a slogan, print a poster, and stop",
+          "Only buy hardware and never prepare data"
+        ],
+        answer: 1,
+        explanation: "The ML lifecycle moves from ingesting and preparing data through training, deployment, and ongoing management."
+      },
+      {
+        id: "q24",
+        domain: "d1",
+        prompt: "When choosing a foundation model, which factor is about how much text or other input the model can consider at once?",
+        choices: [
+          "Context window",
+          "Office seating chart",
+          "The color of the chat button",
+          "The exam appointment time"
+        ],
+        answer: 0,
+        explanation: "The context window is how much input the model can use in one request. Teams also weigh modality, security, cost, performance, and customization."
+      },
+      {
+        id: "q25",
+        domain: "d1",
+        prompt: "A retailer wants gen AI to draft product copy, summarize reviews, find similar items, and trigger a restock workflow. Which set of use cases is this?",
+        choices: [
+          "Create, summarize, discover, and automate",
+          "Only print paper catalogs",
+          "Delete the product database",
+          "Replace every employee with a static FAQ"
+        ],
+        answer: 0,
+        explanation: "Common business use cases are create, summarize, discover, and automate across text, images, code, video, analysis, and personalized experiences."
+      },
+      {
+        id: "q26",
+        domain: "d1",
+        prompt: "Which data-quality issue is present when customer records are missing required fields?",
+        choices: [
+          "Completeness",
+          "The font used in a slide deck",
+          "The brand of laptop",
+          "The weekday of the meeting"
+        ],
+        answer: 0,
+        explanation: "Completeness means the needed data is present. Teams also check consistency, relevance, availability, cost, and format."
+      },
+      {
+        id: "q27",
+        domain: "d1",
+        prompt: "Photos of damaged packages, with no tags saying what is wrong, are an example of which data type?",
+        choices: [
+          "Labeled structured rows",
+          "Unlabeled unstructured data",
+          "A finished invoice table",
+          "A password policy"
+        ],
+        answer: 1,
+        explanation: "Images are unstructured. Without tags, they are also unlabeled. Labeled data includes the correct category or answer."
+      },
+      {
+        id: "q28",
+        domain: "d1",
+        prompt: "In the gen AI landscape, which layer uses a model, tools, and a reasoning loop to pursue a goal?",
+        choices: [
+          "Agents",
+          "Only the data-center power supply",
+          "A printed glossary",
+          "A static spreadsheet with no model"
+        ],
+        answer: 0,
+        explanation: "Agents sit above models and platforms. They pursue a goal with a model, tools, and a loop. Applications are the user-facing layer."
+      },
+      {
+        id: "q29",
+        domain: "d2",
+        prompt: "A company wants model choice, including Google and partner models, instead of a single closed option. Which Google Cloud strength does that describe?",
+        choices: [
+          "An open approach",
+          "A ban on all third-party models",
+          "CPU-only hosting with no accelerators",
+          "A requirement to train every model from scratch"
+        ],
+        answer: 0,
+        explanation: "Google Cloud's open approach gives organizations model and partner choice, alongside enterprise-ready security, privacy, and scale."
+      },
+      {
+        id: "q30",
+        domain: "d2",
+        prompt: "Which Google Cloud capability is meant to help more people build with pre-trained models, APIs, and low-code tools?",
+        choices: [
+          "Democratized development",
+          "Removing all governance",
+          "Blocking APIs for every team",
+          "Using only handwritten rules"
+        ],
+        answer: 0,
+        explanation: "Democratized development uses low-code or no-code tools, pre-trained models, and APIs so more roles can build, while governance still matters."
+      },
+      {
+        id: "q31",
+        domain: "d2",
+        prompt: "An employee wants a personalized Gemini helper with saved instructions for weekly status notes. Which Gemini feature is the closest fit?",
+        choices: [
+          "Gems",
+          "A TPU reservation with no assistant",
+          "Cloud Vision labeling only",
+          "A public website crawler"
+        ],
+        answer: 0,
+        explanation: "Gems are personalized Gemini assistants. Gemini Advanced is the paid Gemini app tier. Workspace brings Gemini into Gmail, Docs, and Meet."
+      },
+      {
+        id: "q32",
+        domain: "d2",
+        prompt: "A company wants enterprise search, notebooks, and custom agents grounded in its own business data. Which offering is the primary match?",
+        choices: [
+          "Gemini Enterprise",
+          "A consumer photo filter",
+          "Imagen as a standalone art tool",
+          "An unlabeled image folder"
+        ],
+        answer: 0,
+        explanation: "Gemini Enterprise includes Gemini Notebook, multimodal search, and custom agent capabilities for organizations."
+      },
+      {
+        id: "q33",
+        domain: "d2",
+        prompt: "Customers should resolve common questions in chat without waiting for a human agent. Which Customer Engagement Suite piece is built for that self-service?",
+        choices: [
+          "Conversational Agents",
+          "Imagen",
+          "A TPU training job",
+          "Security Command Center findings export"
+        ],
+        answer: 0,
+        explanation: "Conversational Agents handle customer self-service. Agent Assist helps live human agents. Conversational Insights analyzes conversations later."
+      },
+      {
+        id: "q34",
+        domain: "d2",
+        prompt: "After calls end, a manager wants themes, sentiment, and coaching opportunities from recorded conversations. Which capability fits?",
+        choices: [
+          "Conversational Insights",
+          "Veo video generation",
+          "A static FAQ with no analysis",
+          "Gemini Nano on a phone only"
+        ],
+        answer: 0,
+        explanation: "Conversational Insights analyzes conversations after they happen. Agent Assist is for live support during the conversation."
+      },
+      {
+        id: "q35",
+        domain: "d2",
+        prompt: "A team wants to train a custom model with less machine learning expertise, using Google Cloud tools. Which Agent Platform option is designed for that?",
+        choices: [
+          "Agent Platform AutoML",
+          "A paper exam guide",
+          "Only the consumer Gemini mobile app",
+          "An unlabeled screenshot folder"
+        ],
+        answer: 0,
+        explanation: "AutoML helps teams train models with less ML expertise. Model Garden is for discovering models. Custom training is a later, more hands-on path."
+      },
+      {
+        id: "q36",
+        domain: "d2",
+        prompt: "Which statement best describes prebuilt RAG with Agent Search?",
+        choices: [
+          "It retrieves trusted enterprise content and uses it to ground generated answers",
+          "It deletes source documents before answering",
+          "It only generates images from noise",
+          "It replaces IAM with a public API key"
+        ],
+        answer: 0,
+        explanation: "RAG retrieves relevant sources and grounds the answer in that content. Agent Search can provide prebuilt RAG over an organization's data."
+      },
+      {
+        id: "q37",
+        domain: "d2",
+        prompt: "An agent needs to call a company API, look up a data store, and use a plugin. What are those connections called?",
+        choices: [
+          "Extensions, functions, data stores, and plugins",
+          "Only temperature and top-p",
+          "Exam registration fees",
+          "Unlabeled clustering labels"
+        ],
+        answer: 0,
+        explanation: "Agents act through extensions, functions, data stores, and plugins. Prebuilt APIs such as Speech-to-Text or Document AI can extend those skills."
+      },
+      {
+        id: "q38",
+        domain: "d2",
+        prompt: "A builder wants a fast, free Gemini API prototype with minimal Google Cloud setup. Where should they start?",
+        choices: [
+          "Google AI Studio",
+          "A production Agent Studio workspace with full governance first",
+          "A TPU cluster reservation",
+          "Security Command Center only"
+        ],
+        answer: 0,
+        explanation: "Google AI Studio is for quick, free prototyping. Agent Studio is the enterprise workspace for production-oriented prompting, grounding, and governance."
+      },
+      {
+        id: "q39",
+        domain: "d2",
+        prompt: "Which Google Cloud service is a common building block when an app needs to run code without managing servers?",
+        choices: [
+          "Cloud Run",
+          "A printed runbook with no runtime",
+          "An unlabeled photo album",
+          "A local-only spreadsheet macro"
+        ],
+        answer: 0,
+        explanation: "Cloud Run runs containers without managing servers. Agents and apps often combine it with storage, databases, and AI APIs."
+      },
+      {
+        id: "q40",
+        domain: "d2",
+        prompt: "A media team needs to extract text from scanned forms before a model can summarize them. Which Google Cloud API is the closest fit?",
+        choices: [
+          "Document AI",
+          "Veo",
+          "A higher temperature setting",
+          "A public website with no OCR"
+        ],
+        answer: 0,
+        explanation: "Document AI extracts structured information from documents. Speech-to-Text handles audio. Vision handles image analysis."
+      },
+      {
+        id: "q41",
+        domain: "d3",
+        prompt: "A model's training data ends in 2024, so it cannot know a policy published last month. Which limitation is this?",
+        choices: [
+          "Knowledge cutoff",
+          "A larger context window",
+          "Perfect grounding",
+          "Zero-shot success on every new fact"
+        ],
+        answer: 0,
+        explanation: "Knowledge cutoff means the model does not automatically know events after its training data. Grounding or retrieval can supply newer trusted sources."
+      },
+      {
+        id: "q42",
+        domain: "d3",
+        prompt: "Which practice keeps a person reviewing high-stakes model output before it is used?",
+        choices: [
+          "Human-in-the-loop review",
+          "Raising temperature and skipping checks",
+          "Deleting evaluation metrics",
+          "Publishing raw prompts to a public site"
+        ],
+        answer: 0,
+        explanation: "Human-in-the-loop review adds a person to the decision path. It is especially useful when errors would be costly."
+      },
+      {
+        id: "q43",
+        domain: "d3",
+        prompt: "A team asks the model to act as a patient billing specialist, then answer in that role. Which prompting technique is this?",
+        choices: [
+          "Role prompting",
+          "Image diffusion",
+          "Unsupervised clustering",
+          "Deleting the system instruction"
+        ],
+        answer: 0,
+        explanation: "Role prompting assigns a persona or job. Few-shot prompting supplies examples. Chain-of-thought asks for intermediate steps."
+      },
+      {
+        id: "q44",
+        domain: "d3",
+        prompt: "A workflow first extracts dates, then uses those dates in a second prompt that drafts a timeline. Which technique is this?",
+        choices: [
+          "Prompt chaining",
+          "A single zero-shot slogan",
+          "Raising temperature only",
+          "Turning off grounding"
+        ],
+        answer: 0,
+        explanation: "Prompt chaining feeds the output of one prompt into the next. That is useful when a task has clear stages."
+      },
+      {
+        id: "q45",
+        domain: "d3",
+        prompt: "Which grounding source uses an organization's own approved documents rather than the public web?",
+        choices: [
+          "First-party enterprise data",
+          "A random social media rumor",
+          "An empty prompt with no sources",
+          "A higher temperature setting"
+        ],
+        answer: 0,
+        explanation: "Grounding can use first-party enterprise data, third-party data, or world data such as Google Search. Enterprise answers should prefer trusted internal sources."
+      },
+      {
+        id: "q46",
+        domain: "d4",
+        prompt: "Before buying a gen AI tool, leadership lists scale, latency, privacy, and staff skills. What are they weighing?",
+        choices: [
+          "Business requirements and technical constraints",
+          "Only the color of the logo",
+          "The exam appointment city",
+          "A random slogan contest"
+        ],
+        answer: 0,
+        explanation: "Solution choice should match business needs and constraints such as scale, latency, privacy, and available skills."
+      },
+      {
+        id: "q47",
+        domain: "d4",
+        prompt: "After launch, a team tracks time saved and error rates for a gen AI assistant. What are they doing?",
+        choices: [
+          "Measuring the impact of the solution",
+          "Skipping evaluation",
+          "Deleting monitoring dashboards",
+          "Raising temperature to hide mistakes"
+        ],
+        answer: 0,
+        explanation: "Organizations should choose, integrate, and measure gen AI solutions. KPIs show whether the tool is actually helping."
+      },
+      {
+        id: "q48",
+        domain: "d4",
+        prompt: "Which control helps watch deployed AI workloads for threats and misconfigurations on Google Cloud?",
+        choices: [
+          "Security Command Center and workload monitoring",
+          "A public API key with no IAM",
+          "Turning off logging",
+          "Publishing training data to the open web"
+        ],
+        answer: 0,
+        explanation: "Secure AI uses secure-by-design infrastructure, IAM, Security Command Center, and monitoring across the ML lifecycle."
+      },
+      {
+        id: "q49",
+        domain: "d4",
+        prompt: "A hiring model ranks one group lower because historical data under-represents them. Which responsible AI concern is this?",
+        choices: [
+          "Bias and fairness",
+          "A larger context window",
+          "Faster image generation",
+          "A shorter exam"
+        ],
+        answer: 0,
+        explanation: "Bias and fairness problems often start with unrepresentative or low-quality data. Teams should inspect data quality and outcomes, not ignore the pattern."
+      },
+      {
+        id: "q50",
+        domain: "d4",
+        prompt: "Users ask why a model denied a claim, and the team can show the factors that drove the decision. Which responsible AI practice is this?",
+        choices: [
+          "Explainability, with humans remaining accountable",
+          "Hiding every decision factor",
+          "Removing all logs",
+          "Letting the model be the only accountable party"
+        ],
+        answer: 0,
+        explanation: "Explainability helps people understand system behavior. Humans stay accountable for high-stakes decisions, and transparency supports that duty."
       }
     ],
 

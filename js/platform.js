@@ -2230,7 +2230,11 @@
     if (action === "delete-board") deleteBoardMember(target.getAttribute("data-id"));
     if (action === "sign-google") startGoogleSignIn();
     if (action === "sign-out") signOut();
-    if (action === "show-landing") showLanding();
+    if (action === "show-landing") {
+      if (state.session) showGroupsHome();
+      else showLanding();
+    }
+    if (action === "show-groups") showGroupsHome();
     if (action === "explore-course") showHub("overview");
     if (action === "start-pretest") {
       showHub("pretest");
@@ -2425,6 +2429,8 @@
       return state.view === "hub" ? "hub" : (state.view === "landing" ? "landing" : null);
     }
     if ((pages && pages.isLandingHash(hash)) || hash === "#home" || hash === "#landing") return "landing";
+    if (hash === "#groups" || hash === "#groups-home") return "groups";
+    if (hash.indexOf("#group-") === 0) return "group";
     if ((pages && pages.isHubHash(hash)) || hash === "#course" || hash === "#hub") return "hub";
     return null;
   }
@@ -2449,24 +2455,33 @@
   function resolveView() {
     var hashed = hashView();
     if (hashed) return hashed;
-    if (state.session) return "hub";
+    if (state.session) return "groups";
     return "landing";
   }
 
   function applyView() {
     var landing = state.view === "landing";
+    var groups = state.view === "groups";
+    var groupDetail = state.view === "group";
+    var hub = state.view === "hub";
     document.body.classList.toggle("is-landing", landing);
-    document.body.classList.toggle("is-hub", !landing);
+    document.body.classList.toggle("is-hub", hub);
+    document.body.classList.toggle("is-groups", groups);
+    document.body.classList.toggle("is-group-detail", groupDetail);
     var landingView = document.getElementById("landing-view");
     if (landingView) landingView.hidden = !landing;
+    var groupsView = document.getElementById("groups-view");
+    if (groupsView) groupsView.hidden = !groups;
+    var groupDetailView = document.getElementById("group-detail-view");
+    if (groupDetailView) groupDetailView.hidden = !groupDetail;
     var skip = document.getElementById("skip-link");
     if (skip) {
-      skip.setAttribute("href", landing ? "#landing-main" : "#main");
-      skip.textContent = landing ? "Skip to welcome" : "Skip to course content";
+      skip.setAttribute("href", landing ? "#landing-main" : (groups || groupDetail ? "#groups-home-title" : "#main"));
+      skip.textContent = landing ? "Skip to welcome" : (groups || groupDetail ? "Skip to study groups" : "Skip to course content");
     }
     document.title = landing
       ? "AI Study Hub"
-      : "AI Study Hub · Generative AI Leader Study Course";
+      : (groups || groupDetail ? "AI Study Hub · Study groups" : "AI Study Hub · Generative AI Leader Study Course");
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
     renderProfileDialog();
@@ -2474,7 +2489,13 @@
   }
 
   function setHash(next, page, replace) {
-    var hash = next === "landing" ? "#home" : ("#" + ((hubPages() && hubPages().hashForPage(page || currentHubPage())) || "overview"));
+    var hash = next === "landing"
+      ? "#home"
+      : next === "groups"
+        ? "#groups"
+        : next === "group"
+          ? ("#group-" + (page || "detail"))
+          : ("#" + ((hubPages() && hubPages().hashForPage(page || currentHubPage())) || "overview"));
     writeLocationHash(hash, replace === true);
   }
 
@@ -2483,6 +2504,28 @@
     state.inviteOpen = false;
     setHash("landing");
     applyView();
+    window.scrollTo(0, 0);
+  }
+
+  function showGroupsHome() {
+    state.view = "groups";
+    state.inviteOpen = false;
+    setHash("groups");
+    applyView();
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.render === "function") {
+      root.StudyGroupsUi.render();
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function showGroupDetail(groupId) {
+    state.view = "group";
+    state.inviteOpen = false;
+    setHash("group", groupId || "detail");
+    applyView();
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.render === "function") {
+      root.StudyGroupsUi.render();
+    }
     window.scrollTo(0, 0);
   }
 
@@ -2535,7 +2578,10 @@
             clearSession();
           }
           work.finally(function () {
-            if (state.session && !hashView()) state.view = "hub";
+            if (state.session && !hashView()) state.view = "groups";
+            if (root.StudyGroupsUi && typeof root.StudyGroupsUi.refresh === "function") {
+              root.StudyGroupsUi.refresh();
+            }
             renderChrome();
             renderToolbar();
             renderProgressSidebar();
@@ -2566,6 +2612,9 @@
     if (hashed === "hub" && root.CourseApp && root.CourseApp.showView) {
       var page = (pages && pages.pageFromHash(hash)) || "overview";
       root.CourseApp.showView(page, { updateHash: false });
+    }
+    if ((hashed === "groups" || hashed === "group") && root.StudyGroupsUi && root.StudyGroupsUi.render) {
+      root.StudyGroupsUi.render();
     }
     window.scrollTo(0, 0);
   }
@@ -2646,6 +2695,10 @@
         root.CourseApp.showView(bootPage, { updateHash: false });
       }
     }
+    if (state.view === "groups") setHash("groups", null, true);
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.boot === "function") {
+      await root.StudyGroupsUi.boot();
+    }
     if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") {
       root.StudyPace.syncCommit();
     }
@@ -2663,10 +2716,16 @@
     getCourseId: function () { return state.courseId; },
     isPreview: function () { return !state.firebaseReady; },
     isSignedIn: function () { return Boolean(state.session); },
+    isModerator: function () { return state.isModerator === true; },
+    getSession: function () { return state.session; },
+    getProfile: function () { return state.profile; },
     sessionEmail: sessionEmail,
     requestSignIn: startGoogleSignIn,
     saveCommitment: saveCommitment,
     isHubVisible: function () { return state.view === "hub"; },
+    showGroupsHome: showGroupsHome,
+    showGroupDetail: showGroupDetail,
+    showHub: showHub,
     onViewChange: function (view) {
       if (view === "help") {
         syncHelpComposerCourse(false);

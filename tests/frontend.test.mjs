@@ -95,7 +95,11 @@ describe("AI Study Hub Firebase frontend", () => {
       "js/firebase-init.js",
       "js/redirect.js",
       "js/pace.js",
+      "js/pretest.js",
       "js/catalog.js",
+      "js/cert-catalog.js",
+      "js/groups.js",
+      "js/groups-ui.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
@@ -288,7 +292,11 @@ describe("AI Study Hub Firebase frontend", () => {
       "js/firebase-init.js",
       "js/redirect.js",
       "js/pace.js",
+      "js/pretest.js",
       "js/catalog.js",
+      "js/cert-catalog.js",
+      "js/groups.js",
+      "js/groups-ui.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
@@ -305,18 +313,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228b",
-      "js/redirect.js?v=20261228b",
-      "js/firebase-init.js?v=20261228b",
-      "js/cyborg-avatar.js?v=20261228b",
-      "js/drawer-swipe.js?v=20261228b",
-      "js/hub-pages.js?v=20261228b",
-      "app.js?v=20261228b"
+      "styles.css?v=20261228c",
+      "js/redirect.js?v=20261228c",
+      "js/firebase-init.js?v=20261228c",
+      "js/cyborg-avatar.js?v=20261228c",
+      "js/drawer-swipe.js?v=20261228c",
+      "js/hub-pages.js?v=20261228c",
+      "js/cert-catalog.js?v=20261228c",
+      "js/groups.js?v=20261228c",
+      "js/groups-ui.js?v=20261228c",
+      "app.js?v=20261228c"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228b/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228b/);
+    assert.match(privacy, /styles\.css\?v=20261228c/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228c/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );

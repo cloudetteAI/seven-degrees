@@ -76,6 +76,187 @@ service cloud.firestore {
         );
     }
 
+    function isSuperAdmin() {
+      return isModerator();
+    }
+
+    function groupPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    function isGroupHost(groupId) {
+      return verifiedEmail()
+        && exists(groupPath(groupId))
+        && get(groupPath(groupId)).data.hostUid == request.auth.uid;
+    }
+
+    function isGroupMember(groupId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+
+    function validCertId(value) {
+      return value is string && value in [
+        'genai-leader', 'gcp-ace', 'gcp-pcse',
+        'aws-aip', 'aws-saa', 'aws-scs',
+        'azure-ai900', 'azure-ai102', 'azure-az500',
+        'anthropic-claude-101', 'anthropic-api-mcp',
+        'openai-apply-ai', 'openai-build-ai',
+        'xai-agents-foundations',
+        'hf-agents', 'hf-mcp'
+      ];
+    }
+
+    function validProviderForCert(certId, provider) {
+      return (
+        (certId in ['genai-leader', 'gcp-ace', 'gcp-pcse'] && provider == 'Google Cloud')
+        || (certId in ['aws-aip', 'aws-saa', 'aws-scs'] && provider == 'AWS')
+        || (certId in ['azure-ai900', 'azure-ai102', 'azure-az500'] && provider == 'Microsoft Azure')
+        || (certId in ['anthropic-claude-101', 'anthropic-api-mcp'] && provider == 'Anthropic')
+        || (certId in ['openai-apply-ai', 'openai-build-ai'] && provider == 'OpenAI')
+        || (certId == 'xai-agents-foundations' && provider == 'xAI')
+        || (certId in ['hf-agents', 'hf-mcp'] && provider == 'Hugging Face')
+      );
+    }
+
+    function validGroupName(value) {
+      return value is string && value.size() >= 3 && value.size() <= 80;
+    }
+
+    function validInviteCode(value) {
+      return value is string && value.size() >= 10 && value.size() <= 12
+        && value.matches('^[A-Za-z0-9]+$');
+    }
+
+    function validGroupPace(value) {
+      return value is string && value in ['2-week', '4-week', '6-week', '8-week', '12-week'];
+    }
+
+    function validCallSchedule(data) {
+      return (
+        data.hostVideoCall == false
+        && (!('callSchedule' in data) || data.callSchedule == null)
+      ) || (
+        data.hostVideoCall == true
+        && data.callSchedule is map
+        && data.callSchedule.keys().hasOnly(['weekday', 'intervalWeeks', 'time', 'timezone'])
+        && data.callSchedule.keys().hasAll(['weekday', 'intervalWeeks', 'time', 'timezone'])
+        && data.callSchedule.weekday == 'sunday'
+        && data.callSchedule.intervalWeeks == 2
+        && data.callSchedule.time is string
+        && data.callSchedule.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.callSchedule.timezone is string
+        && data.callSchedule.timezone.size() >= 3
+        && data.callSchedule.timezone.size() <= 64
+      );
+    }
+
+    function validVideoCallUrl(value) {
+      return value is string
+        && (
+          value.size() == 0
+          || (
+            value.size() >= 12
+            && value.size() <= 300
+            && value.matches('^https://([A-Za-z0-9-]+\\.)*(zoom\\.us|meet\\.google\\.com|teams\\.microsoft\\.com|teams\\.live\\.com)(/.*)?$')
+          )
+        );
+    }
+
+    function hostedCountAfterCreate() {
+      return isSuperAdmin()
+        || (
+          existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/hosting)
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/hosting).data.activeCount is int
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/hosting).data.activeCount <= 2
+        );
+    }
+
+    function validGroupCreate() {
+      return request.resource.data.keys().hasOnly([
+          'name', 'certId', 'provider', 'hostUid', 'hostDisplayName', 'visibility',
+          'inviteCode', 'maxMembers', 'memberCount', 'startDate', 'status',
+          'hostVideoCall', 'callSchedule', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'certId', 'provider', 'hostUid', 'hostDisplayName', 'visibility',
+          'inviteCode', 'maxMembers', 'memberCount', 'startDate', 'status',
+          'hostVideoCall', 'callSchedule', 'createdAt'
+        ])
+        && validGroupName(request.resource.data.name)
+        && validCertId(request.resource.data.certId)
+        && validProviderForCert(request.resource.data.certId, request.resource.data.provider)
+        && request.resource.data.hostUid == request.auth.uid
+        && validNickname(request.resource.data.hostDisplayName)
+        && request.resource.data.visibility in ['public', 'private']
+        && validInviteCode(request.resource.data.inviteCode)
+        && request.resource.data.maxMembers == 20
+        && request.resource.data.memberCount == 1
+        && request.resource.data.startDate is string
+        && request.resource.data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.status == 'open'
+        && request.resource.data.hostVideoCall is bool
+        && validCallSchedule(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && !('videoCallUrl' in request.resource.data)
+        && !('email' in request.resource.data);
+    }
+
+    function joinCountUpdate() {
+      return verifiedEmail()
+        && resource.data.status == 'open'
+        && resource.data.maxMembers == 20
+        && request.resource.data.memberCount == resource.data.memberCount + 1
+        && request.resource.data.memberCount <= 20
+        && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
+          || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'status'])
+            && (
+              (request.resource.data.memberCount < 20 && request.resource.data.status == 'open')
+              || (request.resource.data.memberCount == 20 && request.resource.data.status == 'full')
+            )
+          )
+        );
+    }
+
+    function leaveCountUpdate(groupId) {
+      return verifiedEmail()
+        && resource.data.status in ['open', 'full']
+        && request.resource.data.memberCount == resource.data.memberCount - 1
+        && request.resource.data.memberCount >= 0
+        && request.resource.data.memberCount <= 20
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'status'])
+        && request.resource.data.status in ['open', 'full']
+        && (
+          isGroupHost(groupId)
+          || isSuperAdmin()
+          || (
+            exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          )
+        );
+    }
+
+    function hostGroupUpdate() {
+      return request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.certId == resource.data.certId
+        && request.resource.data.provider == resource.data.provider
+        && request.resource.data.maxMembers == 20
+        && request.resource.data.memberCount == resource.data.memberCount
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validGroupName(request.resource.data.name)
+        && validNickname(request.resource.data.hostDisplayName)
+        && request.resource.data.visibility in ['public', 'private']
+        && validInviteCode(request.resource.data.inviteCode)
+        && request.resource.data.status in ['open', 'full', 'archived']
+        && request.resource.data.hostVideoCall is bool
+        && validCallSchedule(request.resource.data)
+        && !('videoCallUrl' in request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'hostDisplayName', 'visibility', 'inviteCode', 'status', 'hostVideoCall', 'callSchedule', 'startDate']);
+    }
+
     function canDeleteOwnOrModerate() {
       return (signedIn() && resource.data.uid == request.auth.uid) || isModerator();
     }
@@ -291,6 +472,36 @@ service cloud.firestore {
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId
         && (request.method == 'get' || request.method == 'delete' || isValidUser());
+
+      match /memberships/{groupId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create, update: if verifiedEmail()
+          && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['groupId', 'role', 'joinedAt'])
+          && request.resource.data.keys().hasAll(['groupId', 'role', 'joinedAt'])
+          && request.resource.data.groupId == groupId
+          && request.resource.data.role in ['host', 'member']
+          && request.resource.data.joinedAt is timestamp;
+        allow delete: if (signedIn() && request.auth.uid == userId)
+          || isSuperAdmin()
+          || isGroupHost(groupId);
+      }
+
+      match /private/{docId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create, update: if verifiedEmail()
+          && request.auth.uid == userId
+          && docId == 'hosting'
+          && request.resource.data.keys().hasOnly(['activeCount', 'groupIds'])
+          && request.resource.data.keys().hasAll(['activeCount', 'groupIds'])
+          && request.resource.data.activeCount is int
+          && request.resource.data.activeCount >= 0
+          && request.resource.data.activeCount <= 20
+          && request.resource.data.groupIds is list
+          && request.resource.data.groupIds.size() <= 20
+          && (isSuperAdmin() || request.resource.data.activeCount <= 2);
+        allow delete: if signedIn() && request.auth.uid == userId;
+      }
     }
 
     match /moderators/{uid} {
@@ -415,6 +626,104 @@ service cloud.firestore {
     match /commitments/{commitmentId} {
       allow create: if validCommitmentCreate();
       allow read, update, delete: if isModerator();
+    }
+
+    match /inviteCodes/{code} {
+      allow get: if signedIn() && validInviteCode(code);
+      allow list: if false;
+      allow create: if verifiedEmail()
+        && validInviteCode(code)
+        && request.resource.data.keys().hasOnly(['groupId', 'createdAt'])
+        && request.resource.data.keys().hasAll(['groupId', 'createdAt'])
+        && request.resource.data.groupId is string
+        && request.resource.data.createdAt == request.time
+        && (
+          isSuperAdmin()
+          || getAfter(groupPath(request.resource.data.groupId)).data.hostUid == request.auth.uid
+        );
+      allow delete: if isSuperAdmin()
+        || (verifiedEmail() && isGroupHost(resource.data.groupId));
+      allow update: if false;
+    }
+
+    match /groups/{groupId} {
+      allow get: if isSuperAdmin()
+        || isGroupHost(groupId)
+        || isGroupMember(groupId)
+        || (resource.data.visibility == 'public' && resource.data.status in ['open', 'full']);
+      allow list: if isSuperAdmin()
+        || (resource.data.visibility == 'public' && resource.data.status in ['open', 'full']);
+      allow create: if verifiedEmail()
+        && validGroupCreate()
+        && hostedCountAfterCreate();
+      allow update: if isSuperAdmin() && hostGroupUpdate()
+        || isGroupHost(groupId) && hostGroupUpdate()
+        || joinCountUpdate() && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+        || leaveCountUpdate(groupId);
+      allow delete: if isSuperAdmin();
+
+      match /private/{docId} {
+        allow read: if docId == 'config'
+          && (isGroupMember(groupId) || isGroupHost(groupId) || isSuperAdmin());
+        allow create, update: if docId == 'config'
+          && (isGroupHost(groupId) || isSuperAdmin()
+            || (verifiedEmail() && getAfter(groupPath(groupId)).data.hostUid == request.auth.uid))
+          && request.resource.data.keys().hasOnly(['videoCallUrl', 'inviteCode'])
+          && request.resource.data.keys().hasAll(['videoCallUrl', 'inviteCode'])
+          && validVideoCallUrl(request.resource.data.videoCallUrl)
+          && validInviteCode(request.resource.data.inviteCode);
+        allow delete: if isSuperAdmin() || isGroupHost(groupId);
+      }
+
+      match /members/{uid} {
+        allow read: if isGroupMember(groupId) || isGroupHost(groupId) || isSuperAdmin();
+        allow create: if verifiedEmail()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'role', 'joinCode', 'joinedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'role', 'joinCode', 'joinedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && validNickname(request.resource.data.nickname)
+          && validAvatar(request.resource.data.avatar)
+          && validAccent(request.resource.data.accentColor)
+          && request.resource.data.role in ['host', 'member']
+          && validInviteCode(request.resource.data.joinCode)
+          && request.resource.data.joinedAt == request.time
+          && (
+            (
+              request.resource.data.role == 'host'
+              && getAfter(groupPath(groupId)).data.hostUid == request.auth.uid
+              && request.resource.data.joinCode == getAfter(groupPath(groupId)).data.inviteCode
+            )
+            || (
+              request.resource.data.role == 'member'
+              && get(groupPath(groupId)).data.status == 'open'
+              && get(groupPath(groupId)).data.memberCount < 20
+              && get(groupPath(groupId)).data.maxMembers == 20
+              && request.resource.data.joinCode == get(groupPath(groupId)).data.inviteCode
+            )
+          );
+        allow delete: if (verifiedEmail() && request.auth.uid == uid)
+          || isGroupHost(groupId)
+          || isSuperAdmin();
+        allow update: if false;
+      }
+
+      match /commitments/{uid} {
+        allow read: if (verifiedEmail() && request.auth.uid == uid)
+          || isGroupHost(groupId)
+          || isSuperAdmin();
+        allow create, update: if verifiedEmail()
+          && request.auth.uid == uid
+          && isGroupMember(groupId)
+          && request.resource.data.keys().hasOnly(['uid', 'pace', 'certId', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'pace', 'certId', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && validGroupPace(request.resource.data.pace)
+          && validCertId(request.resource.data.certId)
+          && request.resource.data.updatedAt == request.time
+          && !('email' in request.resource.data);
+        allow delete: if (verifiedEmail() && request.auth.uid == uid) || isSuperAdmin();
+      }
     }
 
     match /{document=**} {

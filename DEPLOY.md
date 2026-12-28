@@ -49,4 +49,12 @@ The UI keeps Course 1 browsable without an account. Sign in with Google uses the
 
 ## Privacy
 
-Firebase Authentication stores the Google account email used for sign-in. Cloud Firestore stores the Firebase `uid`, a 1–7 character display name, study avatar, accent color, selected pace, course progress, weekly check-ins, comments with optional course tags, comment likes and replies, help-board posts, and a group progress summary. Legal name, phone, and Google profile photos are not written to the study database. If a signed-in member saves a study plan, their verified email and pace are stored privately in `commitments` and are readable only by the moderator. Members may upload a photo that is transformed in the browser into a compact Cyborg Avatar; only that compact image is stored. Photo uploads are limited to 5 MB in the browser.
+Firebase Authentication stores the Google account email used for sign-in. Cloud Firestore stores the Firebase `uid`, a 1–7 character display name, study avatar, accent color, selected pace, course progress, weekly check-ins, comments with optional course tags, comment likes and replies, help-board posts, and a group progress summary. Study groups live under `groups/{groupId}`, with member-only meeting links in `groups/{groupId}/private/config`. Legal name, phone, and Google profile photos are not written to the study database. If a signed-in member saves a study plan, their verified email and pace are stored privately in `commitments` and are readable only by the moderator. Members may upload a photo that is transformed in the browser into a compact Cyborg Avatar; only that compact image is stored. Photo uploads are limited to 5 MB in the browser.
+
+After this multi-group release, deploy Hosting and Firestore together:
+
+```bash
+npx -y firebase-tools@latest deploy --only hosting,firestore --project ai-study-group-hub-17fe5
+```
+
+A Super Admin should sign in once after deploy so Group #1 can be created if it is missing. Existing Generative AI Leader hub pages stay available as Group #1.

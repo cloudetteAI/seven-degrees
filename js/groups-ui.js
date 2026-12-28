@@ -1,0 +1,1205 @@
+(function (root) {
+  "use strict";
+
+  var state = {
+    tab: "mine",
+    groups: [],
+    myGroups: [],
+    allGroups: [],
+    members: [],
+    privateConfig: null,
+    activeGroup: null,
+    selectedPace: "",
+    browseQuery: "",
+    browseProvider: "all",
+    browseCert: "all",
+    browseOpenOnly: false,
+    feedback: "",
+    loading: false
+  };
+
+  function groupsApi() { return root.StudyGroups; }
+  function catalog() { return root.CertCatalog; }
+  function platform() { return root.StudyPlatform || null; }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) {
+        var value = attrs[key];
+        if (value == null || value === false) return;
+        if (key === "className") node.className = value;
+        else if (key === "text") node.textContent = value;
+        else node.setAttribute(key, value === true ? "" : String(value));
+      });
+    }
+    (children || []).forEach(function (child) {
+      if (child == null) return;
+      node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    });
+    return node;
+  }
+
+  function firebase() {
+    return root.StudyFirebase || null;
+  }
+
+  function session() {
+    var api = platform();
+    return api && typeof api.getSession === "function" ? api.getSession() : null;
+  }
+
+  function isSignedIn() {
+    var api = platform();
+    return Boolean(api && api.isSignedIn && api.isSignedIn());
+  }
+
+  function isAdmin() {
+    var api = platform();
+    return Boolean(api && api.isModerator && api.isModerator());
+  }
+
+  function profile() {
+    var api = platform();
+    return api && typeof api.getProfile === "function" ? api.getProfile() : { nickname: "Study", avatarId: "owl", accentColor: "teal" };
+  }
+
+  function setFeedback(message) {
+    state.feedback = message || "";
+    document.querySelectorAll("[data-groups-feedback]").forEach(function (node) {
+      node.textContent = state.feedback;
+    });
+  }
+
+  function downloadFile(filename, content, type) {
+    var blob = new Blob([content], { type: type });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    throw new Error("copy failed");
+  }
+
+  function previewMode() {
+    var api = platform();
+    return !firebase() || (api && api.isPreview && api.isPreview());
+  }
+
+  function seedPreview() {
+    var flagship = groupsApi().flagshipPreview("Host");
+    state.groups = [flagship];
+    state.myGroups = isSignedIn() ? [flagship] : [];
+    state.allGroups = isAdmin() ? [flagship] : [];
+  }
+
+  function groupFromSnap(snap) {
+    var data = snap.data() || {};
+    data.id = snap.id;
+    return data;
+  }
+
+  async function ensureFlagshipGroup() {
+    var fb = firebase();
+    var user = session();
+    if (!fb || !user || !isAdmin()) return;
+    var api = groupsApi();
+    var ref = fb.firestoreMod.doc(fb.db, "groups", api.FLAGSHIP_GROUP_ID);
+    var snap = await fb.firestoreMod.getDoc(ref);
+    if (snap.exists()) return;
+    var code = api.generateInviteCode();
+    var payload = api.groupDocPayload({
+      name: "Google Cloud Generative AI Leader",
+      certId: "genai-leader",
+      provider: "Google Cloud",
+      visibility: "public",
+      inviteCode: code,
+      startDate: "2026-12-24",
+      hostVideoCall: true,
+      callSchedule: { weekday: "sunday", intervalWeeks: 2, time: "18:00", timezone: "America/New_York" },
+      createdAt: fb.firestoreMod.serverTimestamp()
+    }, { uid: user.uid, displayName: profile().nickname || "Host" });
+    var batch = fb.firestoreMod.writeBatch(fb.db);
+    batch.set(ref, payload);
+    batch.set(fb.firestoreMod.doc(fb.db, "groups", api.FLAGSHIP_GROUP_ID, "members", user.uid), {
+      uid: user.uid,
+      nickname: profile().nickname || "Host",
+      avatar: profile().avatarId || "owl",
+      accentColor: profile().accentColor || "teal",
+      role: "host",
+      joinCode: code,
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "groups", api.FLAGSHIP_GROUP_ID, "private", "config"), {
+      videoCallUrl: "",
+      inviteCode: code
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "inviteCodes", code), {
+      groupId: api.FLAGSHIP_GROUP_ID,
+      createdAt: fb.firestoreMod.serverTimestamp()
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", api.FLAGSHIP_GROUP_ID), {
+      groupId: api.FLAGSHIP_GROUP_ID,
+      role: "host",
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    });
+    await batch.commit();
+  }
+
+  async function loadPublicGroups() {
+    if (previewMode()) {
+      seedPreview();
+      return;
+    }
+    var fb = firebase();
+    var q = fb.firestoreMod.query(
+      fb.firestoreMod.collection(fb.db, "groups"),
+      fb.firestoreMod.where("visibility", "==", "public")
+    );
+    var snap = await fb.firestoreMod.getDocs(q);
+    var list = [];
+    snap.forEach(function (docSnap) { list.push(groupFromSnap(docSnap)); });
+    state.groups = list.filter(function (group) { return group.status !== "archived"; });
+  }
+
+  async function loadMyGroups() {
+    var user = session();
+    if (!user) {
+      state.myGroups = [];
+      return;
+    }
+    if (previewMode()) {
+      seedPreview();
+      return;
+    }
+    var fb = firebase();
+    var snap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "users", user.uid, "memberships"));
+    var ids = [];
+    snap.forEach(function (docSnap) { ids.push(docSnap.id); });
+    var mine = [];
+    for (var i = 0; i < ids.length; i += 1) {
+      try {
+        var groupSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", ids[i]));
+        if (groupSnap.exists()) mine.push(groupFromSnap(groupSnap));
+      } catch (err) {}
+    }
+    var flagship = mine.filter(function (group) { return group.id === groupsApi().FLAGSHIP_GROUP_ID; })[0];
+    if (!flagship) {
+      try {
+        var flagSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", groupsApi().FLAGSHIP_GROUP_ID));
+        if (flagSnap.exists()) mine.unshift(groupFromSnap(flagSnap));
+        else mine.unshift(groupsApi().flagshipPreview(profile().nickname || "Host"));
+      } catch (err) {
+        mine.unshift(groupsApi().flagshipPreview(profile().nickname || "Host"));
+      }
+    }
+    state.myGroups = mine;
+  }
+
+  async function loadAllGroups() {
+    if (!isAdmin()) {
+      state.allGroups = [];
+      return;
+    }
+    if (previewMode()) {
+      seedPreview();
+      return;
+    }
+    var fb = firebase();
+    var snap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "groups"));
+    var list = [];
+    snap.forEach(function (docSnap) { list.push(groupFromSnap(docSnap)); });
+    state.allGroups = list;
+  }
+
+  async function loadGroupDetail(groupId) {
+    var api = groupsApi();
+    if (previewMode()) {
+      state.activeGroup = groupId === api.FLAGSHIP_GROUP_ID ? api.flagshipPreview("Host") : (state.groups.filter(function (g) { return g.id === groupId; })[0] || null);
+      state.members = [];
+      state.privateConfig = null;
+      return state.activeGroup;
+    }
+    var fb = firebase();
+    try {
+      var snap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", groupId));
+      if (!snap.exists()) {
+        if (groupId === api.FLAGSHIP_GROUP_ID) {
+          state.activeGroup = api.flagshipPreview("Host");
+          return state.activeGroup;
+        }
+        state.activeGroup = null;
+        return null;
+      }
+      state.activeGroup = groupFromSnap(snap);
+    } catch (err) {
+      if (groupId === api.FLAGSHIP_GROUP_ID) {
+        state.activeGroup = api.flagshipPreview("Host");
+        return state.activeGroup;
+      }
+      state.activeGroup = null;
+      return null;
+    }
+    state.members = [];
+    state.privateConfig = null;
+    var user = session();
+    if (!user) return state.activeGroup;
+    try {
+      var memberSnap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "groups", groupId, "members"));
+      memberSnap.forEach(function (docSnap) {
+        var data = docSnap.data() || {};
+        data.id = docSnap.id;
+        state.members.push(data);
+      });
+    } catch (err) {}
+    try {
+      var privateSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", groupId, "private", "config"));
+      if (privateSnap.exists()) state.privateConfig = privateSnap.data() || {};
+    } catch (err) {}
+    return state.activeGroup;
+  }
+
+  async function hostingCount(uid) {
+    var fb = firebase();
+    var snap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "users", uid, "private", "hosting"));
+    if (!snap.exists()) return { activeCount: 0, groupIds: [] };
+    var data = snap.data() || {};
+    return { activeCount: Number(data.activeCount) || 0, groupIds: Array.isArray(data.groupIds) ? data.groupIds : [] };
+  }
+
+  async function createGroup(form) {
+    var api = groupsApi();
+    var user = session();
+    if (!user) {
+      setFeedback("Sign in with Google to create a study group.");
+      if (platform() && platform().requestSignIn) await platform().requestSignIn();
+      return;
+    }
+    if (user.emailVerified !== true) {
+      setFeedback("Verify your Google email before creating a group.");
+      return;
+    }
+    var hosted = previewMode() ? { activeCount: 0, groupIds: [] } : await hostingCount(user.uid);
+    var checked = api.validateCreateInput(form, { activeHostedCount: hosted.activeCount, isAdmin: isAdmin() });
+    if (!checked.ok) {
+      var reasons = {
+        name: "Use a group name between 3 and 80 characters.",
+        cert: "Choose a certification from the preset list.",
+        startDate: "Pick a start date.",
+        visibility: "Choose public or private.",
+        schedule: "Pick a Sunday time and timezone for the video call.",
+        videoCallUrl: "Use an https:// Zoom, Google Meet, or Microsoft Teams link.",
+        hostLimit: "You can host up to 2 active groups."
+      };
+      setFeedback(reasons[checked.reason] || "Check the group details and try again.");
+      return;
+    }
+    if (previewMode()) {
+      setFeedback("Preview mode cannot save a new group. Connect Firebase to create one.");
+      return;
+    }
+    var fb = firebase();
+    var code = api.generateInviteCode();
+    var groupRef = fb.firestoreMod.doc(fb.firestoreMod.collection(fb.db, "groups"));
+    var value = checked.value;
+    value.inviteCode = code;
+    value.createdAt = fb.firestoreMod.serverTimestamp();
+    var payload = api.groupDocPayload(value, { uid: user.uid, displayName: profile().nickname || "Host" });
+    var nextHosted = {
+      activeCount: hosted.activeCount + 1,
+      groupIds: hosted.groupIds.concat([groupRef.id]).slice(0, 20)
+    };
+    var batch = fb.firestoreMod.writeBatch(fb.db);
+    batch.set(groupRef, payload);
+    batch.set(fb.firestoreMod.doc(fb.db, "groups", groupRef.id, "members", user.uid), {
+      uid: user.uid,
+      nickname: profile().nickname || "Host",
+      avatar: profile().avatarId || "owl",
+      accentColor: profile().accentColor || "teal",
+      role: "host",
+      joinCode: code,
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "groups", groupRef.id, "private", "config"), {
+      videoCallUrl: value.videoCallUrl || "",
+      inviteCode: code
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "inviteCodes", code), {
+      groupId: groupRef.id,
+      createdAt: fb.firestoreMod.serverTimestamp()
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupRef.id), {
+      groupId: groupRef.id,
+      role: "host",
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    });
+    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "hosting"), nextHosted);
+    await batch.commit();
+    setFeedback("Study group created.");
+    await refresh();
+    openGroup(groupRef.id);
+  }
+
+  async function resolveInvite(groupId, code) {
+    var api = groupsApi();
+    if (!api.validInviteCode(code) && code !== "FLAGSHIP01") return null;
+    if (previewMode()) {
+      var preview = api.flagshipPreview("Host");
+      if ((!groupId || groupId === preview.id) && (code === preview.inviteCode || api.validInviteCode(code))) return preview;
+      return null;
+    }
+    var fb = firebase();
+    var resolvedId = groupId;
+    if (code) {
+      var codeSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "inviteCodes", code));
+      if (!codeSnap.exists()) return null;
+      resolvedId = codeSnap.data().groupId;
+      if (groupId && groupId !== resolvedId) return null;
+    }
+    if (!resolvedId) return null;
+    try {
+      var groupSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", resolvedId));
+      if (groupSnap.exists()) return groupFromSnap(groupSnap);
+    } catch (err) {}
+    return { id: resolvedId, inviteCode: code, visibility: "private", name: "Private study group", status: "open", memberCount: 0, maxMembers: 20 };
+  }
+
+  async function joinGroup(groupId, code) {
+    var api = groupsApi();
+    var user = session();
+    if (!user) {
+      setFeedback("Sign in with Google to join a study group.");
+      if (platform() && platform().requestSignIn) await platform().requestSignIn();
+      return;
+    }
+    if (user.emailVerified !== true) {
+      setFeedback("Verify your Google email before joining a group.");
+      return;
+    }
+    var group = await resolveInvite(groupId, code);
+    if (!group) {
+      setFeedback("That invite code did not match a study group.");
+      return;
+    }
+    var joinCheck = api.canJoinGroup(group.memberCount != null ? group : { maxMembers: 20, memberCount: 0, status: "open" });
+    if (group.memberCount != null && !joinCheck.ok) {
+      setFeedback(joinCheck.reason === "full" ? "This group is full (20 members)." : "This group is not open to join.");
+      return;
+    }
+    if (previewMode()) {
+      setFeedback("Preview mode cannot join a live group.");
+      return;
+    }
+    var fb = firebase();
+    var memberRef = fb.firestoreMod.doc(fb.db, "groups", group.id, "members", user.uid);
+    var existing = await fb.firestoreMod.getDoc(memberRef).catch(function () { return null; });
+    if (existing && existing.exists && existing.exists()) {
+      setFeedback("You are already in this group.");
+      openGroup(group.id);
+      return;
+    }
+    var groupRef = fb.firestoreMod.doc(fb.db, "groups", group.id);
+    var joinCode = code || group.inviteCode;
+    var memberPayload = {
+      uid: user.uid,
+      nickname: profile().nickname || "Study",
+      avatar: profile().avatarId || "owl",
+      accentColor: profile().accentColor || "teal",
+      role: "member",
+      joinCode: joinCode,
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    };
+    var membershipPayload = {
+      groupId: group.id,
+      role: "member",
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    };
+    if (group.visibility === "private" || group.memberCount == null) {
+      var guessed = api.nextMemberCount(Number(group.memberCount) || 0, 1);
+      var batch = fb.firestoreMod.writeBatch(fb.db);
+      batch.set(memberRef, memberPayload);
+      batch.update(groupRef, {
+        memberCount: fb.firestoreMod.increment(1)
+      });
+      if (!guessed.ok) throw new Error("full");
+      batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", group.id), membershipPayload);
+      await batch.commit();
+    } else {
+      await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
+        var live = await tx.get(groupRef);
+        if (!live.exists()) throw new Error("missing");
+        var next = api.nextMemberCount(live.data().memberCount, 1);
+        if (!next.ok) throw new Error("full");
+        tx.set(memberRef, memberPayload);
+        tx.update(groupRef, { memberCount: next.memberCount, status: next.status });
+        tx.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", group.id), membershipPayload);
+      });
+    }
+    setFeedback("You joined the study group.");
+    await refresh();
+    openGroup(group.id);
+  }
+
+  async function leaveGroup(groupId) {
+    var user = session();
+    if (!user || previewMode()) return;
+    var fb = firebase();
+    var api = groupsApi();
+    var groupRef = fb.firestoreMod.doc(fb.db, "groups", groupId);
+    await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
+      var live = await tx.get(groupRef);
+      if (!live.exists()) throw new Error("missing");
+      var next = api.nextMemberCount(live.data().memberCount, -1);
+      tx.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", user.uid));
+      tx.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
+      tx.delete(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId));
+    });
+    setFeedback("You left the study group.");
+    await refresh();
+    showTab("mine");
+  }
+
+  async function rotateInvite(groupId) {
+    var user = session();
+    if (!user || previewMode()) return;
+    var fb = firebase();
+    var api = groupsApi();
+    var group = state.activeGroup;
+    if (!group) return;
+    var nextCode = api.generateInviteCode();
+    var batch = fb.firestoreMod.writeBatch(fb.db);
+    batch.update(fb.firestoreMod.doc(fb.db, "groups", groupId), { inviteCode: nextCode });
+    batch.set(fb.firestoreMod.doc(fb.db, "groups", groupId, "private", "config"), {
+      videoCallUrl: (state.privateConfig && state.privateConfig.videoCallUrl) || "",
+      inviteCode: nextCode
+    });
+    if (group.inviteCode) batch.delete(fb.firestoreMod.doc(fb.db, "inviteCodes", group.inviteCode));
+    batch.set(fb.firestoreMod.doc(fb.db, "inviteCodes", nextCode), {
+      groupId: groupId,
+      createdAt: fb.firestoreMod.serverTimestamp()
+    });
+    await batch.commit();
+    setFeedback("Invite code rotated.");
+    await loadGroupDetail(groupId);
+    render();
+  }
+
+  async function archiveGroup(groupId) {
+    if (previewMode()) return;
+    var fb = firebase();
+    await fb.firestoreMod.updateDoc(fb.firestoreMod.doc(fb.db, "groups", groupId), { status: "archived" });
+    var group = state.activeGroup;
+    if (group && group.hostUid && session()) {
+      try {
+        var hosted = await hostingCount(group.hostUid);
+        var ids = hosted.groupIds.filter(function (id) { return id !== groupId; });
+        await fb.firestoreMod.setDoc(fb.firestoreMod.doc(fb.db, "users", group.hostUid, "private", "hosting"), {
+          activeCount: Math.max(0, hosted.activeCount - 1),
+          groupIds: ids
+        });
+      } catch (err) {}
+    }
+    setFeedback("Group archived.");
+    await refresh();
+    showTab(isAdmin() ? "admin" : "mine");
+  }
+
+  async function removeMember(groupId, uid) {
+    if (previewMode() || !uid) return;
+    var fb = firebase();
+    var api = groupsApi();
+    var groupRef = fb.firestoreMod.doc(fb.db, "groups", groupId);
+    await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
+      var live = await tx.get(groupRef);
+      if (!live.exists()) throw new Error("missing");
+      var next = api.nextMemberCount(live.data().memberCount, -1);
+      tx.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", uid));
+      tx.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
+    });
+    try {
+      await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "users", uid, "memberships", groupId));
+    } catch (err) {}
+    setFeedback("Member removed.");
+    await loadGroupDetail(groupId);
+    render();
+  }
+
+  async function saveHostSettings(groupId, form) {
+    var api = groupsApi();
+    var cat = catalog();
+    if (!api.validGroupName(form.name)) {
+      setFeedback("Use a group name between 3 and 80 characters.");
+      return;
+    }
+    if (!api.validVisibility(form.visibility)) {
+      setFeedback("Choose public or private.");
+      return;
+    }
+    var hostVideoCall = form.hostVideoCall === true;
+    if (!api.validCallSchedule(form.callSchedule || null, hostVideoCall)) {
+      setFeedback("Pick a Sunday time and timezone for the video call.");
+      return;
+    }
+    var videoCallUrl = "";
+    if (hostVideoCall) {
+      var urlCheck = cat.validateMeetingUrl(form.videoCallUrl);
+      if (!urlCheck.ok) {
+        setFeedback("Use an https:// Zoom, Google Meet, or Microsoft Teams link.");
+        return;
+      }
+      videoCallUrl = urlCheck.url;
+    }
+    if (previewMode()) {
+      setFeedback("Preview mode cannot save host changes.");
+      return;
+    }
+    var fb = firebase();
+    await fb.firestoreMod.updateDoc(fb.firestoreMod.doc(fb.db, "groups", groupId), {
+      name: api.clampName(form.name),
+      visibility: form.visibility,
+      hostVideoCall: hostVideoCall,
+      callSchedule: hostVideoCall ? form.callSchedule : null
+    });
+    await fb.firestoreMod.setDoc(fb.firestoreMod.doc(fb.db, "groups", groupId, "private", "config"), {
+      videoCallUrl: videoCallUrl,
+      inviteCode: (state.activeGroup && state.activeGroup.inviteCode) || (state.privateConfig && state.privateConfig.inviteCode) || ""
+    });
+    setFeedback("Group details saved.");
+    await loadGroupDetail(groupId);
+    render();
+  }
+
+  function currentPlan() {
+    var group = state.activeGroup;
+    var cat = catalog();
+    if (!group || !cat) return null;
+    var paceId = state.selectedPace || cat.defaultPace(group.certId);
+    return cat.buildStudyPlan({
+      certId: group.certId,
+      paceId: paceId,
+      startDate: group.startDate,
+      hostVideoCall: group.hostVideoCall === true,
+      callSchedule: group.callSchedule,
+      groupName: group.name
+    });
+  }
+
+  function certName(certId) {
+    var cert = catalog() && catalog().getCert(certId);
+    return cert ? cert.name : certId;
+  }
+
+  function renderGroupCard(group, options) {
+    var opts = options || {};
+    var api = groupsApi();
+    var card = el("article", { className: "card group-card" }, [
+      el("p", { className: "section-kicker", text: group.provider || "" }),
+      el("h3", { text: group.name }),
+      el("p", { className: "section-copy", text: certName(group.certId) }),
+      el("p", { className: "group-meta", text: api.spotsLabel(group) + " · Host " + (group.hostDisplayName || "Host") }),
+      el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" })
+    ]);
+    var actions = el("div", { className: "invite-actions" });
+    actions.appendChild(el("button", {
+      type: "button",
+      className: "btn btn-primary",
+      "data-groups-action": "open-group",
+      "data-group-id": group.id,
+      text: group.id === api.FLAGSHIP_GROUP_ID ? "Open Group #1" : "Open group"
+    }));
+    if (opts.join) {
+      actions.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost",
+        "data-groups-action": "join-public",
+        "data-group-id": group.id,
+        "data-code": group.inviteCode || "",
+        text: "Join"
+      }));
+    }
+    if (opts.admin) {
+      actions.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost",
+        "data-groups-action": "archive-group",
+        "data-group-id": group.id,
+        text: "Archive"
+      }));
+      actions.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost",
+        "data-groups-action": "rotate-invite",
+        "data-group-id": group.id,
+        text: "Rotate invite"
+      }));
+    }
+    card.appendChild(actions);
+    return card;
+  }
+
+  function renderTabs() {
+    var nav = document.getElementById("groups-tabs");
+    if (!nav) return;
+    while (nav.firstChild) nav.removeChild(nav.firstChild);
+    var tabs = [
+      { id: "mine", label: "My Study Groups" },
+      { id: "browse", label: "Browse Open Groups" },
+      { id: "join", label: "Join by Invite" },
+      { id: "create", label: "Create a Study Group" }
+    ];
+    if (isAdmin()) tabs.push({ id: "admin", label: "All Groups" });
+    tabs.forEach(function (tab) {
+      nav.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost groups-tab" + (state.tab === tab.id ? " is-selected" : ""),
+        "data-groups-action": "show-tab",
+        "data-tab": tab.id,
+        "aria-pressed": state.tab === tab.id ? "true" : "false",
+        text: tab.label
+      }));
+    });
+  }
+
+  function renderMine(rootNode) {
+    rootNode.appendChild(el("h2", { text: "My Study Groups" }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Groups you host or have joined. Group #1 stays the Google Cloud Generative AI Leader hub." }));
+    if (!isSignedIn()) {
+      rootNode.appendChild(el("p", { className: "empty-state", text: "Sign in with Google to see your study groups." }));
+      return;
+    }
+    if (!state.myGroups.length) {
+      rootNode.appendChild(el("p", { className: "empty-state", text: "You have not joined a study group yet." }));
+      return;
+    }
+    var grid = el("div", { className: "group-grid" });
+    state.myGroups.forEach(function (group) { grid.appendChild(renderGroupCard(group)); });
+    rootNode.appendChild(grid);
+  }
+
+  function renderBrowse(rootNode) {
+    var api = groupsApi();
+    var cat = catalog();
+    rootNode.appendChild(el("h2", { text: "Browse Open Groups" }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Public groups only. Meeting links and member lists stay inside each group." }));
+    var filters = el("div", { className: "group-filters" });
+    var search = el("input", {
+      className: "search-field",
+      id: "groups-browse-search",
+      type: "search",
+      maxlength: "80",
+      placeholder: "Search groups, certs, or hosts",
+      value: state.browseQuery
+    });
+    search.value = state.browseQuery;
+    filters.appendChild(search);
+    var provider = el("select", { className: "search-field chat-select", id: "groups-browse-provider" });
+    provider.appendChild(el("option", { value: "all", text: "All providers" }));
+    (cat.PROVIDERS || []).forEach(function (item) {
+      provider.appendChild(el("option", { value: item.name, text: item.name }));
+    });
+    provider.value = state.browseProvider;
+    filters.appendChild(provider);
+    var cert = el("select", { className: "search-field chat-select", id: "groups-browse-cert" });
+    cert.appendChild(el("option", { value: "all", text: "All certifications" }));
+    (cat.CERTS || []).forEach(function (item) {
+      cert.appendChild(el("option", { value: item.id, text: item.name }));
+    });
+    cert.value = state.browseCert;
+    filters.appendChild(cert);
+    filters.appendChild(el("button", {
+      type: "button",
+      className: "btn btn-ghost" + (state.browseOpenOnly ? " is-selected" : ""),
+      "data-groups-action": "toggle-open-only",
+      "aria-pressed": state.browseOpenOnly ? "true" : "false",
+      text: "Open spots only"
+    }));
+    rootNode.appendChild(filters);
+    var visible = api.filterPublicGroups(state.groups, {
+      query: state.browseQuery,
+      provider: state.browseProvider,
+      certId: state.browseCert,
+      openOnly: state.browseOpenOnly
+    });
+    if (!visible.length) {
+      rootNode.appendChild(el("p", { className: "empty-state", text: "No public groups match those filters." }));
+      return;
+    }
+    var grid = el("div", { className: "group-grid" });
+    visible.forEach(function (group) { grid.appendChild(renderGroupCard(group, { join: true })); });
+    rootNode.appendChild(grid);
+  }
+
+  function renderJoin(rootNode) {
+    rootNode.appendChild(el("h2", { text: "Join by Invite Code" }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Works for public and private groups. Paste a code or open an invite link." }));
+    var form = el("form", { id: "groups-join-form", className: "group-form" });
+    form.appendChild(el("label", { for: "groups-join-code", text: "Invite code" }));
+    form.appendChild(el("input", {
+      className: "search-field",
+      id: "groups-join-code",
+      maxlength: "12",
+      autocomplete: "off",
+      spellcheck: "false"
+    }));
+    form.appendChild(el("button", { type: "submit", className: "btn btn-primary", text: "Join group" }));
+    rootNode.appendChild(form);
+  }
+
+  function renderCreate(rootNode) {
+    var cat = catalog();
+    rootNode.appendChild(el("h2", { text: "Create a Study Group" }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Pick a preset certification. Custom certifications are not available. Groups are capped at 20 members." }));
+    if (!isSignedIn()) {
+      rootNode.appendChild(el("p", { className: "empty-state", text: "Sign in with a verified Google account to create a group." }));
+    }
+    var form = el("form", { id: "groups-create-form", className: "group-form" });
+    form.appendChild(el("label", { for: "groups-create-name", text: "Group name" }));
+    form.appendChild(el("input", { className: "search-field", id: "groups-create-name", maxlength: "80", required: true }));
+    form.appendChild(el("label", { for: "groups-create-cert", text: "Certification" }));
+    var cert = el("select", { className: "search-field chat-select", id: "groups-create-cert", required: true });
+    (cat.PROVIDERS || []).forEach(function (provider) {
+      var groupEl = document.createElement("optgroup");
+      groupEl.label = provider.name;
+      (cat.CERTS || []).filter(function (item) { return item.providerId === provider.id; }).forEach(function (item) {
+        groupEl.appendChild(el("option", { value: item.id, text: item.name + " · " + item.level }));
+      });
+      cert.appendChild(groupEl);
+    });
+    form.appendChild(cert);
+    form.appendChild(el("label", { for: "groups-create-start", text: "Start date" }));
+    form.appendChild(el("input", { className: "search-field", id: "groups-create-start", type: "date", required: true }));
+    form.appendChild(el("p", { className: "composer-label", text: "Visibility" }));
+    var vis = el("div", { className: "pace-choices", role: "group", "aria-label": "Group visibility" }, [
+      el("label", { className: "group-radio" }, [
+        el("input", { type: "radio", name: "groups-visibility", value: "public", checked: true }),
+        " Public / Searchable"
+      ]),
+      el("label", { className: "group-radio" }, [
+        el("input", { type: "radio", name: "groups-visibility", value: "private" }),
+        " Private (invite code only)"
+      ])
+    ]);
+    form.appendChild(vis);
+    form.appendChild(el("label", { className: "group-radio" }, [
+      el("input", { type: "checkbox", id: "groups-create-call" }),
+      " Host a biweekly Sunday video call"
+    ]));
+    var callFields = el("div", { id: "groups-create-call-fields", hidden: true });
+    callFields.appendChild(el("label", { for: "groups-create-time", text: "Sunday time" }));
+    callFields.appendChild(el("input", { className: "search-field", id: "groups-create-time", type: "time", value: "18:00" }));
+    callFields.appendChild(el("label", { for: "groups-create-tz", text: "Timezone" }));
+    var tz = el("select", { className: "search-field chat-select", id: "groups-create-tz" });
+    ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "UTC", "Europe/London", "Asia/Kolkata"].forEach(function (zone) {
+      tz.appendChild(el("option", { value: zone, text: zone }));
+    });
+    var localTz = "UTC";
+    try { localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (err) { localTz = "UTC"; }
+    var hasLocalTz = false;
+    Array.prototype.forEach.call(tz.options, function (option) {
+      if (option.value === localTz) hasLocalTz = true;
+    });
+    if (!hasLocalTz) tz.appendChild(el("option", { value: localTz, text: localTz }));
+    tz.value = localTz;
+    callFields.appendChild(tz);
+    callFields.appendChild(el("label", { for: "groups-create-url", text: "Meeting link" }));
+    callFields.appendChild(el("input", {
+      className: "search-field",
+      id: "groups-create-url",
+      type: "url",
+      placeholder: "https://meet.google.com/..."
+    }));
+    form.appendChild(callFields);
+    form.appendChild(el("button", { type: "submit", className: "btn btn-primary", text: "Create group" }));
+    rootNode.appendChild(form);
+  }
+
+  function renderAdmin(rootNode) {
+    rootNode.appendChild(el("h2", { text: "All Groups" }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Super Admin view of public, private, and archived groups." }));
+    if (!state.allGroups.length) {
+      rootNode.appendChild(el("p", { className: "empty-state", text: "No groups yet." }));
+      return;
+    }
+    var grid = el("div", { className: "group-grid" });
+    state.allGroups.forEach(function (group) { grid.appendChild(renderGroupCard(group, { admin: true })); });
+    rootNode.appendChild(grid);
+  }
+
+  function localZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (err) { return "UTC"; }
+  }
+
+  function renderDetail() {
+    var view = document.getElementById("group-detail-view");
+    var home = document.getElementById("groups-view");
+    if (!view) return;
+    var group = state.activeGroup;
+    var showing = Boolean(group) && document.body.classList.contains("is-group-detail");
+    view.hidden = !showing;
+    if (home) home.hidden = showing || !document.body.classList.contains("is-groups");
+    if (!showing || !group) return;
+    while (view.firstChild) view.removeChild(view.firstChild);
+    var cat = catalog();
+    var api = groupsApi();
+    var user = session();
+    var isHost = Boolean(user && group.hostUid === user.uid) || isAdmin();
+    view.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "back-home", text: "Back to Groups" }));
+    view.appendChild(el("p", { className: "eyebrow", text: group.provider || "" }));
+    view.appendChild(el("h1", { text: group.name }));
+    view.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · " + api.spotsLabel(group) }));
+    if (group.id === api.FLAGSHIP_GROUP_ID) {
+      view.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-primary",
+        "data-platform": "explore-course",
+        text: "Open the Generative AI Leader hub"
+      }));
+    }
+    var paces = cat.pacesForCert(group.certId);
+    if (!state.selectedPace) state.selectedPace = cat.defaultPace(group.certId);
+    var paceRow = el("div", { className: "pace-choices", role: "group", "aria-label": "Study pace" });
+    paces.forEach(function (pace) {
+      paceRow.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost pace-choice" + (state.selectedPace === pace.id ? " is-selected" : ""),
+        "data-groups-action": "select-pace",
+        "data-pace": pace.id,
+        "aria-pressed": state.selectedPace === pace.id ? "true" : "false",
+        text: pace.label + " (" + pace.hoursLabel + ")"
+      }));
+    });
+    view.appendChild(paceRow);
+    var plan = currentPlan();
+    var exportRow = el("div", { className: "invite-actions" }, [
+      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-plan", text: "Copy plan" }),
+      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "download-plan", text: "Download plan" }),
+      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "download-ics", text: "Add to calendar" })
+    ]);
+    view.appendChild(exportRow);
+    var grid = el("div", { className: "plan-grid" });
+    (plan && plan.weeks || []).forEach(function (week) {
+      var list = el("ul", { className: "hours-list" });
+      (week.items || []).forEach(function (item) { list.appendChild(el("li", { text: item })); });
+      grid.appendChild(el("article", { className: "overview-card" }, [
+        el("p", { className: "section-kicker", text: week.label }),
+        el("h3", { text: week.title }),
+        list
+      ]));
+    });
+    view.appendChild(grid);
+    if (group.hostVideoCall && group.callSchedule) {
+      var callCard = el("section", { className: "card", id: "group-call-card" }, [
+        el("h2", { text: "Biweekly Sunday video call" }),
+        el("p", { className: "section-copy", text: "Hosted every other Sunday at " + group.callSchedule.time + " " + group.callSchedule.timezone + "." })
+      ]);
+      (plan.callDates || []).forEach(function (dateStr) {
+        callCard.appendChild(el("p", {
+          className: "group-meta",
+          text: cat.formatCallInZone(dateStr, group.callSchedule.time, group.callSchedule.timezone, localZone()) + " · your local time"
+        }));
+      });
+      if (state.privateConfig && state.privateConfig.videoCallUrl) {
+        callCard.appendChild(el("a", {
+          className: "btn btn-primary",
+          href: state.privateConfig.videoCallUrl,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "Join video call"
+        }));
+      } else {
+        callCard.appendChild(el("p", { className: "privacy-note", text: "The meeting link is visible to group members after you join." }));
+      }
+      view.appendChild(callCard);
+    }
+    if (state.members.length) {
+      var roster = el("section", { className: "card" }, [el("h2", { text: "Members" })]);
+      state.members.forEach(function (member) {
+        var row = el("div", { className: "group-member-row" }, [
+          el("span", { text: (member.nickname || "Study") + (member.role === "host" ? " · Host" : "") })
+        ]);
+        if (isHost && member.uid !== group.hostUid) {
+          row.appendChild(el("button", {
+            type: "button",
+            className: "btn btn-ghost",
+            "data-groups-action": "remove-member",
+            "data-uid": member.uid,
+            text: "Remove"
+          }));
+        }
+        roster.appendChild(row);
+      });
+      view.appendChild(roster);
+    }
+    if (isHost) {
+      var host = el("section", { className: "card", id: "group-host-controls" }, [el("h2", { text: "Host controls" })]);
+      var form = el("form", { id: "groups-host-form", className: "group-form" });
+      form.appendChild(el("label", { for: "groups-host-name", text: "Group name" }));
+      var nameInput = el("input", { className: "search-field", id: "groups-host-name", maxlength: "80" });
+      nameInput.value = group.name || "";
+      form.appendChild(nameInput);
+      form.appendChild(el("label", { for: "groups-host-visibility", text: "Visibility" }));
+      var vis = el("select", { className: "search-field chat-select", id: "groups-host-visibility" }, [
+        el("option", { value: "public", text: "Public / Searchable" }),
+        el("option", { value: "private", text: "Private (invite code only)" })
+      ]);
+      vis.value = group.visibility || "public";
+      form.appendChild(vis);
+      form.appendChild(el("label", { className: "group-radio" }, [
+        el("input", { type: "checkbox", id: "groups-host-call" }),
+        " Host a biweekly Sunday video call"
+      ]));
+      form.appendChild(el("label", { for: "groups-host-time", text: "Sunday time" }));
+      var time = el("input", { className: "search-field", id: "groups-host-time", type: "time" });
+      time.value = (group.callSchedule && group.callSchedule.time) || "18:00";
+      form.appendChild(time);
+      form.appendChild(el("label", { for: "groups-host-url", text: "Meeting link" }));
+      var url = el("input", { className: "search-field", id: "groups-host-url", type: "url" });
+      url.value = (state.privateConfig && state.privateConfig.videoCallUrl) || "";
+      form.appendChild(url);
+      form.appendChild(el("p", { className: "group-meta", text: "Invite code: " + (group.inviteCode || "") }));
+      form.appendChild(el("button", { type: "submit", className: "btn btn-primary", text: "Save group details" }));
+      host.appendChild(form);
+      host.appendChild(el("div", { className: "invite-actions" }, [
+        el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }),
+        el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "rotate-invite", "data-group-id": group.id, text: "Rotate invite code" }),
+        el("button", { type: "button", className: "btn btn-danger", "data-groups-action": "archive-group", "data-group-id": group.id, text: "Archive group" })
+      ]));
+      view.appendChild(host);
+    } else if (user && group.id !== api.FLAGSHIP_GROUP_ID) {
+      view.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "leave-group", text: "Leave group" }));
+    }
+    view.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
+    var hostCall = document.getElementById("groups-host-call");
+    if (hostCall) hostCall.checked = group.hostVideoCall === true;
+  }
+
+  function renderHome() {
+    renderTabs();
+    var panel = document.getElementById("groups-panel");
+    if (!panel) return;
+    while (panel.firstChild) panel.removeChild(panel.firstChild);
+    if (state.tab === "browse") renderBrowse(panel);
+    else if (state.tab === "join") renderJoin(panel);
+    else if (state.tab === "create") renderCreate(panel);
+    else if (state.tab === "admin") renderAdmin(panel);
+    else renderMine(panel);
+    panel.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
+    var callToggle = document.getElementById("groups-create-call");
+    var callFields = document.getElementById("groups-create-call-fields");
+    if (callToggle && callFields) {
+      callToggle.addEventListener("change", function () {
+        callFields.hidden = !callToggle.checked;
+      });
+    }
+  }
+
+  function render() {
+    renderHome();
+    renderDetail();
+  }
+
+  async function refresh() {
+    state.loading = true;
+    try {
+      if (isAdmin()) await ensureFlagshipGroup();
+      await loadPublicGroups();
+      await loadMyGroups();
+      await loadAllGroups();
+    } catch (err) {
+      seedPreview();
+    }
+    state.loading = false;
+    render();
+  }
+
+  function showTab(tab) {
+    state.tab = tab || "mine";
+    state.activeGroup = null;
+    document.body.classList.remove("is-group-detail");
+    if (platform() && platform().showGroupsHome) platform().showGroupsHome();
+    render();
+  }
+
+  async function openGroup(groupId) {
+    if (groupId === groupsApi().FLAGSHIP_GROUP_ID && platform() && platform().showHub) {
+      try { await loadGroupDetail(groupId); } catch (err) {}
+      platform().showHub("overview");
+      return;
+    }
+    await loadGroupDetail(groupId);
+    state.selectedPace = catalog().defaultPace((state.activeGroup && state.activeGroup.certId) || "genai-leader");
+    document.body.classList.add("is-group-detail");
+    if (platform() && platform().showGroupDetail) platform().showGroupDetail(groupId);
+    render();
+  }
+
+  function readCreateForm() {
+    var callOn = document.getElementById("groups-create-call");
+    var vis = document.querySelector("input[name='groups-visibility']:checked");
+    return {
+      name: (document.getElementById("groups-create-name") || {}).value,
+      certId: (document.getElementById("groups-create-cert") || {}).value,
+      startDate: (document.getElementById("groups-create-start") || {}).value,
+      visibility: vis ? vis.value : "public",
+      hostVideoCall: Boolean(callOn && callOn.checked),
+      callSchedule: callOn && callOn.checked ? {
+        weekday: "sunday",
+        intervalWeeks: 2,
+        time: (document.getElementById("groups-create-time") || {}).value,
+        timezone: (document.getElementById("groups-create-tz") || {}).value
+      } : null,
+      videoCallUrl: (document.getElementById("groups-create-url") || {}).value
+    };
+  }
+
+  function readHostForm() {
+    var callOn = document.getElementById("groups-host-call");
+    return {
+      name: (document.getElementById("groups-host-name") || {}).value,
+      visibility: (document.getElementById("groups-host-visibility") || {}).value,
+      hostVideoCall: Boolean(callOn && callOn.checked),
+      callSchedule: callOn && callOn.checked ? {
+        weekday: "sunday",
+        intervalWeeks: 2,
+        time: (document.getElementById("groups-host-time") || {}).value,
+        timezone: (state.activeGroup && state.activeGroup.callSchedule && state.activeGroup.callSchedule.timezone) || localZone()
+      } : null,
+      videoCallUrl: (document.getElementById("groups-host-url") || {}).value
+    };
+  }
+
+  async function onClick(event) {
+    var target = event.target.closest("[data-groups-action]");
+    if (!target) return;
+    var action = target.getAttribute("data-groups-action");
+    if (action === "show-tab") showTab(target.getAttribute("data-tab"));
+    if (action === "toggle-open-only") {
+      state.browseOpenOnly = !state.browseOpenOnly;
+      render();
+    }
+    if (action === "open-group") openGroup(target.getAttribute("data-group-id"));
+    if (action === "join-public") joinGroup(target.getAttribute("data-group-id"), target.getAttribute("data-code"));
+    if (action === "back-home") showTab(state.tab || "mine");
+    if (action === "select-pace") {
+      state.selectedPace = target.getAttribute("data-pace");
+      render();
+    }
+    if (action === "copy-plan") {
+      try {
+        await copyText(catalog().planText(currentPlan()));
+        setFeedback("Study plan copied.");
+      } catch (err) { setFeedback("Could not copy the study plan."); }
+    }
+    if (action === "download-plan") {
+      var plan = currentPlan();
+      downloadFile("ai-study-hub-plan.txt", catalog().planText(plan), "text/plain;charset=utf-8");
+      setFeedback("Plan downloaded as a text file.");
+    }
+    if (action === "download-ics") {
+      var icsPlan = currentPlan();
+      downloadFile("ai-study-hub-plan.ics", catalog().planIcs(icsPlan), "text/calendar;charset=utf-8");
+      setFeedback("Calendar file downloaded.");
+    }
+    if (action === "rotate-invite") rotateInvite(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
+    if (action === "archive-group") archiveGroup(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
+    if (action === "remove-member") removeMember(state.activeGroup && state.activeGroup.id, target.getAttribute("data-uid"));
+    if (action === "leave-group") leaveGroup(state.activeGroup && state.activeGroup.id);
+    if (action === "copy-invite") {
+      var group = state.activeGroup;
+      if (!group) return;
+      var path = window.location.origin + window.location.pathname.replace(/index\.html$/i, "");
+      try {
+        await copyText(groupsApi().inviteLink(path, group.id, group.inviteCode));
+        setFeedback("Invite link copied.");
+      } catch (err) { setFeedback("Could not copy the invite link."); }
+    }
+  }
+
+  async function onSubmit(event) {
+    if (event.target && event.target.id === "groups-create-form") {
+      event.preventDefault();
+      try { await createGroup(readCreateForm()); } catch (err) { setFeedback("Could not create that group."); }
+    }
+    if (event.target && event.target.id === "groups-join-form") {
+      event.preventDefault();
+      var code = String((document.getElementById("groups-join-code") || {}).value || "").trim();
+      try { await joinGroup("", code); } catch (err) { setFeedback("Could not join that group."); }
+    }
+    if (event.target && event.target.id === "groups-host-form") {
+      event.preventDefault();
+      try { await saveHostSettings(state.activeGroup.id, readHostForm()); } catch (err) { setFeedback("Could not save group details."); }
+    }
+  }
+
+  function onInput(event) {
+    if (!event.target) return;
+    if (event.target.id === "groups-browse-search") {
+      state.browseQuery = String(event.target.value || "").slice(0, 80);
+      render();
+      var again = document.getElementById("groups-browse-search");
+      if (again) {
+        again.focus();
+        again.setSelectionRange(state.browseQuery.length, state.browseQuery.length);
+      }
+    }
+  }
+
+  function onChange(event) {
+    if (!event.target) return;
+    if (event.target.id === "groups-browse-provider") {
+      state.browseProvider = event.target.value || "all";
+      render();
+    }
+    if (event.target.id === "groups-browse-cert") {
+      state.browseCert = event.target.value || "all";
+      render();
+    }
+  }
+
+  async function handleInviteFromUrl() {
+    var parsed = groupsApi().parseInviteSearch(window.location.search);
+    if (!parsed.code && !parsed.groupId) return;
+    state.tab = "join";
+    if (platform() && platform().showGroupsHome) platform().showGroupsHome();
+    render();
+    var input = document.getElementById("groups-join-code");
+    if (input && parsed.code) input.value = parsed.code;
+    if (parsed.code) {
+      try { await joinGroup(parsed.groupId, parsed.code); } catch (err) {
+        setFeedback("Sign in to join with that invite link.");
+      }
+    }
+  }
+
+  function bind() {
+    document.addEventListener("click", onClick);
+    document.addEventListener("submit", onSubmit);
+    document.addEventListener("input", onInput);
+    document.addEventListener("change", onChange);
+  }
+
+  async function boot() {
+    bind();
+    await refresh();
+    await handleInviteFromUrl();
+  }
+
+  root.StudyGroupsUi = {
+    boot: boot,
+    refresh: refresh,
+    render: render,
+    showTab: showTab,
+    openGroup: openGroup,
+    state: state
+  };
+})(window);
