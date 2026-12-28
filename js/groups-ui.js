@@ -178,11 +178,32 @@
     toggle.setAttribute("aria-expanded", state.switcherOpen ? "true" : "false");
   }
 
+  function previewCircle() {
+    return {
+      id: "preview-aws-circle",
+      name: "Cloud Architect Circle",
+      certId: "aws-saa",
+      provider: "AWS",
+      hostUid: "preview-host",
+      hostDisplayName: "Host",
+      visibility: "public",
+      inviteCode: "PREVIEW02",
+      maxMembers: 20,
+      memberCount: 6,
+      startDate: "2027-01-12",
+      status: "open",
+      hostVideoCall: true,
+      callSchedule: { weekday: "sunday", intervalWeeks: 2, time: "17:00", timezone: "America/Chicago" },
+      createdAt: "preview"
+    };
+  }
+
   function seedPreview() {
     var flagship = groupsApi().flagshipPreview("Host");
-    state.groups = [flagship];
-    state.myGroups = isSignedIn() ? [flagship] : [];
-    state.allGroups = isAdmin() ? [flagship] : [];
+    var circle = previewCircle();
+    state.groups = [flagship, circle];
+    state.myGroups = isSignedIn() ? [flagship, circle] : [];
+    state.allGroups = isAdmin() ? [flagship, circle] : [];
   }
 
   function groupFromSnap(snap) {
@@ -1239,6 +1260,239 @@
     }
   }
 
+  function paceSummary(group) {
+    var cat = catalog();
+    var paces = cat && group ? cat.pacesForCert(group.certId) : [];
+    if (!paces.length) return "Pace set after you join";
+    return paces.map(function (pace) { return pace.label; }).join(" · ");
+  }
+
+  function formatStartDate(value) {
+    if (!value) return "Start date TBA";
+    var parsed = new Date(String(value) + "T00:00:00");
+    if (Number.isNaN(parsed.getTime())) return String(value);
+    try {
+      return parsed.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    } catch (err) {
+      return String(value);
+    }
+  }
+
+  function memberLabel(group) {
+    var api = groupsApi();
+    var count = Math.min(api.MAX_MEMBERS, Math.max(0, Number(group && group.memberCount) || 0));
+    return count + " / " + api.MAX_MEMBERS + " members";
+  }
+
+  function renderHomeExploreCard(group) {
+    var api = groupsApi();
+    var joined = isMemberOf(group.id);
+    var card = el("article", { className: "card group-card home-group-card" }, [
+      el("p", { className: "section-kicker", text: group.provider || "" }),
+      el("h3", { text: group.name }),
+      el("p", { className: "section-copy", text: certName(group.certId) }),
+      el("p", { className: "group-meta", text: paceSummary(group) }),
+      el("p", { className: "group-meta", text: "Starts " + formatStartDate(group.startDate) }),
+      el("p", { className: "group-meta", text: memberLabel(group) }),
+      el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" })
+    ]);
+    var actions = el("div", { className: "invite-actions" });
+    if (joined) {
+      actions.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-primary",
+        "data-groups-action": "open-group",
+        "data-group-id": group.id,
+        text: "Open in Hub"
+      }));
+    } else if (!isSignedIn()) {
+      actions.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-primary",
+        "data-groups-action": "join-public",
+        "data-group-id": group.id,
+        "data-code": group.inviteCode || "",
+        text: "Sign in to join"
+      }));
+    } else {
+      actions.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-primary",
+        "data-groups-action": "join-public",
+        "data-group-id": group.id,
+        "data-code": group.inviteCode || "",
+        text: api.canJoinGroup(group).ok ? "Join" : "Full"
+      }));
+    }
+    card.appendChild(actions);
+    return card;
+  }
+
+  function renderExploreHome() {
+    var grid = document.getElementById("home-open-groups");
+    var empty = document.getElementById("home-groups-empty");
+    if (!grid) return;
+    while (grid.firstChild) grid.removeChild(grid.firstChild);
+    var visible = groupsApi().filterPublicGroups(state.groups, {});
+    if (!visible.length) {
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    visible.forEach(function (group) {
+      grid.appendChild(renderHomeExploreCard(group));
+    });
+  }
+
+  function hubHasAccess() {
+    return isSignedIn() && (state.myGroups || []).length > 0;
+  }
+
+  function isFlagshipGroup(group) {
+    var api = groupsApi();
+    return Boolean(group && (group.id === api.FLAGSHIP_GROUP_ID || group.certId === "genai-leader"));
+  }
+
+  function renderHubAltGroup(group) {
+    var rootNode = document.getElementById("hub-alt-group");
+    if (!rootNode) return;
+    while (rootNode.firstChild) rootNode.removeChild(rootNode.firstChild);
+    if (!group) return;
+    var api = groupsApi();
+    var cat = catalog();
+    rootNode.appendChild(el("p", { className: "eyebrow", text: group.provider || "Study group" }));
+    rootNode.appendChild(el("h1", { text: group.name }));
+    rootNode.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · " + memberLabel(group) + " · Starts " + formatStartDate(group.startDate) }));
+    var paces = cat.pacesForCert(group.certId);
+    if (!state.selectedPace) state.selectedPace = cat.defaultPace(group.certId);
+    var paceRow = el("div", { className: "pace-choices", role: "group", "aria-label": "Study pace" });
+    paces.forEach(function (pace) {
+      paceRow.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost pace-choice" + (state.selectedPace === pace.id ? " is-selected" : ""),
+        "data-groups-action": "select-pace",
+        "data-pace": pace.id,
+        "aria-pressed": state.selectedPace === pace.id ? "true" : "false",
+        text: pace.label + " (" + pace.hoursLabel + ")"
+      }));
+    });
+    rootNode.appendChild(paceRow);
+    var plan = currentPlan();
+    var grid = el("div", { className: "plan-grid" });
+    (plan && plan.weeks || []).forEach(function (week) {
+      var list = el("ul", { className: "hours-list" });
+      (week.items || []).forEach(function (item) { list.appendChild(el("li", { text: item })); });
+      grid.appendChild(el("article", { className: "overview-card" }, [
+        el("p", { className: "section-kicker", text: week.label }),
+        el("h3", { text: week.title }),
+        list
+      ]));
+    });
+    rootNode.appendChild(el("section", { className: "card" }, [
+      el("h2", { text: "Weekly study plan" }),
+      el("p", { className: "section-copy", text: "This plan follows the official " + ((cat.getCert(group.certId) || {}).platformName || "training") + " path for your pace." }),
+      grid
+    ]));
+    if (group.hostVideoCall && group.callSchedule) {
+      rootNode.appendChild(el("section", { className: "card" }, [
+        el("h2", { text: "Biweekly Sunday video call" }),
+        el("p", { className: "section-copy", text: "Hosted every other Sunday at " + group.callSchedule.time + " " + group.callSchedule.timezone + "." })
+      ]));
+    }
+    var cert = cat.getCert(group.certId);
+    if (cert && cert.platformUrl) {
+      rootNode.appendChild(el("section", { className: "card" }, [
+        el("h2", { text: "Official training" }),
+        el("p", { className: "section-copy", text: cert.summary || cert.name }),
+        el("a", {
+          className: "btn btn-primary",
+          href: cert.platformUrl,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "Open " + cert.platformName
+        })
+      ]));
+    }
+    rootNode.appendChild(el("p", { className: "privacy-note", text: "Practice Pre-Test, Flashcards, Chat Room, and the progress board stay on the Group #1 Generative AI Leader hub. Switch back to Group #1 for those tools." }));
+    rootNode.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
+  }
+
+  function renderHubSpace() {
+    var empty = document.getElementById("hub-empty");
+    var context = document.getElementById("hub-context");
+    var alt = document.getElementById("hub-alt-group");
+    var shell = document.getElementById("hub-shell");
+    var nav = document.getElementById("hub-nav");
+    var name = document.getElementById("hub-context-name");
+    var hero = document.getElementById("hub-hero-title");
+    var onHub = document.body.classList.contains("is-hub");
+    var locked = onHub && !hubHasAccess();
+    document.body.classList.toggle("hub-locked", locked);
+    if (!onHub || locked) document.body.classList.remove("hub-alt-active");
+    if (empty) {
+      empty.hidden = !locked;
+      empty.classList.toggle("hidden", !locked);
+    }
+    if (!onHub) {
+      if (alt) {
+        alt.hidden = true;
+        alt.classList.add("hidden");
+      }
+      return;
+    }
+    if (locked) {
+      if (context) {
+        context.hidden = true;
+        context.classList.add("hidden");
+      }
+      if (alt) {
+        alt.hidden = true;
+        alt.classList.add("hidden");
+      }
+      if (shell) {
+        shell.hidden = true;
+        shell.classList.add("hidden");
+      }
+      if (nav) {
+        nav.hidden = true;
+        nav.classList.add("hidden");
+      }
+      var copy = document.getElementById("hub-empty-copy");
+      if (copy) {
+        copy.textContent = isSignedIn()
+          ? "Join a study group to open Hub. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress."
+          : "Sign in and join a study group to open Hub. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress.";
+      }
+      return;
+    }
+    var group = currentSwitcherGroup();
+    if (name) name.textContent = groupsApi().switcherLabel(group);
+    if (hero && group) {
+      hero.textContent = group.id === groupsApi().FLAGSHIP_GROUP_ID
+        ? "Currently studying for: Google Cloud Generative AI Leader"
+        : "Currently studying for: " + certName(group.certId);
+    }
+    if (context) {
+      context.hidden = false;
+      context.classList.remove("hidden");
+    }
+    var flagship = isFlagshipGroup(group);
+    if (alt) {
+      alt.hidden = flagship;
+      alt.classList.toggle("hidden", flagship);
+      if (!flagship) renderHubAltGroup(group);
+    }
+    if (shell) {
+      shell.hidden = !flagship;
+      shell.classList.toggle("hidden", !flagship);
+    }
+    if (nav) {
+      nav.hidden = false;
+      nav.classList.remove("hidden");
+    }
+    document.body.classList.toggle("hub-alt-active", !flagship);
+  }
+
   function renderAppNav() {
     var current = document.body.classList.contains("is-manage")
       ? "manage"
@@ -1260,6 +1514,8 @@
   function render() {
     renderChrome();
     renderHome();
+    renderExploreHome();
+    renderHubSpace();
     renderDetail();
     renderManage();
   }
@@ -1290,14 +1546,14 @@
   async function openGroup(groupId) {
     writeActiveGroupId(groupId);
     closeSwitcher();
-    if (groupId === groupsApi().FLAGSHIP_GROUP_ID && platform() && platform().showHub) {
-      try { await loadGroupDetail(groupId); } catch (err) {}
+    try { await loadGroupDetail(groupId); } catch (err) {}
+    state.selectedPace = catalog().defaultPace((state.activeGroup && state.activeGroup.certId) || "genai-leader");
+    if ((isMemberOf(groupId) || groupId === groupsApi().FLAGSHIP_GROUP_ID) && platform() && platform().showHub) {
+      document.body.classList.remove("is-group-detail");
       platform().showHub("overview");
       render();
       return;
     }
-    await loadGroupDetail(groupId);
-    state.selectedPace = catalog().defaultPace((state.activeGroup && state.activeGroup.certId) || "genai-leader");
     document.body.classList.add("is-group-detail");
     if (platform() && platform().showGroupDetail) platform().showGroupDetail(groupId);
     render();
@@ -1310,6 +1566,12 @@
     state.selectedPace = catalog().defaultPace((state.activeGroup && state.activeGroup.certId) || "genai-leader");
     if (document.body.classList.contains("is-manage") && platform() && platform().showGroupManagement) {
       platform().showGroupManagement();
+      render();
+      return;
+    }
+    if (platform() && platform().showHub) {
+      document.body.classList.remove("is-group-detail");
+      platform().showHub("overview");
       render();
       return;
     }
@@ -1328,6 +1590,13 @@
 
   async function openActiveHub() {
     var groupId = state.activeGroupId || readActiveGroupId();
+    writeActiveGroupId(groupId);
+    try { await loadGroupDetail(groupId); } catch (err) {}
+    if (platform() && platform().showHub) {
+      platform().showHub("overview");
+      render();
+      return;
+    }
     await openGroup(groupId);
   }
 
@@ -1382,9 +1651,32 @@
     };
   }
 
+  function toggleExpectCard(button) {
+    var expanded = button.getAttribute("aria-expanded") === "true";
+    document.querySelectorAll("[data-expect-card]").forEach(function (card) {
+      var detail = document.getElementById(card.getAttribute("aria-controls"));
+      var open = card === button && !expanded;
+      card.setAttribute("aria-expanded", open ? "true" : "false");
+      if (detail) detail.hidden = !open;
+    });
+  }
+
   async function onClick(event) {
+    var expect = event.target.closest("[data-expect-card]");
+    if (expect) {
+      toggleExpectCard(expect);
+      return;
+    }
+    var scrollTarget = event.target.closest("[data-home-scroll]");
+    if (scrollTarget) {
+      var section = document.getElementById(scrollTarget.getAttribute("data-home-scroll"));
+      if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     var switcher = document.getElementById("group-switcher");
-    if (state.switcherOpen && switcher && !switcher.contains(event.target)) closeSwitcher();
+    var hubSwitch = document.getElementById("hub-switch-group");
+    var insideSwitcher = Boolean(switcher && switcher.contains(event.target)) || Boolean(hubSwitch && hubSwitch.contains(event.target));
+    if (state.switcherOpen && !insideSwitcher) closeSwitcher();
     var target = event.target.closest("[data-groups-action]");
     if (!target) {
       if (state.switcherOpen) renderSwitcher();
@@ -1539,6 +1831,8 @@
     render: render,
     renderSwitcher: renderSwitcher,
     renderChrome: renderChrome,
+    renderHubSpace: renderHubSpace,
+    hubHasAccess: hubHasAccess,
     showTab: showTab,
     openGroup: openGroup,
     openActiveHub: openActiveHub,

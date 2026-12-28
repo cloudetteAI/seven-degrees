@@ -5,46 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; style-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src https://accounts.google.com https://apis.google.com https://ai-study-group-hub-17fe5.firebaseapp.com https://ai-study-group-hub-17fe5.web.app; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://ai-study-group-hub-17fe5.firebaseapp.com;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>AI Study Hub</title>
+  <title>AI Study Hub (Beta)</title>
   <meta name="description" content="AI Study Hub for study groups. Browse open groups, join with an invite, or keep studying Google Cloud Generative AI Leader.">
   <meta name="theme-color" content="#1c2430">
-  <meta property="og:title" content="AI Study Hub">
+  <meta property="og:title" content="AI Study Hub (Beta)">
   <meta property="og:description" content="Study Google Cloud Generative AI Leader together with the AI Study Group.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261228g">
-  <script src="js/redirect.js?v=20261228g"></script>
-  <script type="module" src="js/firebase-init.js?v=20261228g"></script>
-  <script src="js/catalog.js?v=20261228g" defer></script>
-  <script src="js/cert-catalog.js?v=20261228g" defer></script>
-  <script src="js/course-genai-leader.js?v=20261228g" defer></script>
-  <script src="js/pace.js?v=20261228g" defer></script>
-  <script src="js/pretest.js?v=20261228g" defer></script>
-  <script src="js/groups.js?v=20261228g" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261228g" defer></script>
-  <script src="js/drawer-swipe.js?v=20261228g" defer></script>
-  <script src="js/hub-pages.js?v=20261228g" defer></script>
-  <script src="app.js?v=20261228g" defer></script>
-  <script src="js/platform.js?v=20261228g" defer></script>
-  <script src="js/groups-ui.js?v=20261228g" defer></script>
-  <script src="js/main.js?v=20261228g" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261228j">
+  <script src="js/redirect.js?v=20261228j"></script>
+  <script type="module" src="js/firebase-init.js?v=20261228j"></script>
+  <script src="js/catalog.js?v=20261228j" defer></script>
+  <script src="js/cert-catalog.js?v=20261228j" defer></script>
+  <script src="js/course-genai-leader.js?v=20261228j" defer></script>
+  <script src="js/pace.js?v=20261228j" defer></script>
+  <script src="js/pretest.js?v=20261228j" defer></script>
+  <script src="js/groups.js?v=20261228j" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261228j" defer></script>
+  <script src="js/drawer-swipe.js?v=20261228j" defer></script>
+  <script src="js/hub-pages.js?v=20261228j" defer></script>
+  <script src="app.js?v=20261228j" defer></script>
+  <script src="js/platform.js?v=20261228j" defer></script>
+  <script src="js/groups-ui.js?v=20261228j" defer></script>
+  <script src="js/main.js?v=20261228j" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
 
   <div class="platform-top">
-    <button type="button" class="platform-brand brand-home" data-platform="show-landing" aria-label="AI Study Hub home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64" focusable="false">
-          <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
-          <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
-          <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
-        </svg>
-      </span>
-      <span class="brand-copy">
-        <strong>AI Study Hub</strong>
-      </span>
-    </button>
+    <div class="brand-cluster">
+      <button type="button" class="platform-brand brand-home" data-platform="show-landing" aria-label="AI Study Hub, beta">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
+            <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
+            <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>AI Study Hub</strong>
+          <span class="beta-badge" aria-hidden="true">Beta</span>
+        </span>
+      </button>
+      <button type="button" class="beta-tester-link" data-platform="open-beta-tester">Register to be a beta tester</button>
+    </div>
     <div class="group-switcher" id="group-switcher">
       <button type="button" class="group-switcher-toggle" id="group-switcher-toggle" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-expanded="false" aria-controls="group-switcher-menu" aria-label="Study group">
         <span class="group-switcher-icon" aria-hidden="true">
@@ -70,141 +74,107 @@
       <button type="button" class="nav-btn" data-platform="show-groups" data-app-nav="groups">Groups</button>
       <button type="button" class="nav-btn" data-platform="show-manage" data-app-nav="manage" aria-label="Group Management">Manage</button>
     </nav>
-    <nav class="hub-nav hub-only" id="hub-nav" aria-label="Course sections"></nav>
   </div>
+
+  <nav class="hub-nav hub-only" id="hub-nav" aria-label="Hub sections"></nav>
 
   <section class="landing-view" id="landing-view" aria-labelledby="landing-title">
     <div class="landing-hero">
-      <p class="eyebrow">Kickoff December 24, 2026</p>
+      <p class="eyebrow">Free community study groups</p>
       <h1 id="landing-title">AI Study Hub</h1>
-      <p class="landing-tagline">Currently studying for: Google Cloud Generative AI Leader</p>
-      <p class="hero-lead" data-pace-lead>Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Women &amp; Wine Zoom that matches your plan.</p>
+      <p class="landing-tagline">Study cloud and AI certifications together, at a pace that fits your week.</p>
+      <p class="hero-lead">AI Study Hub is a free place to join small study groups for cloud and AI certifications. Groups follow a preset catalog built from free official training on Google Cloud Skills Boost, AWS Skill Builder, Microsoft Learn, Claude Academy, OpenAI Academy, Grok University, and Hugging Face Learn. Harder certifications can run up to 90 days.</p>
       <div class="landing-hero-actions">
-        <button type="button" class="btn btn-primary" data-platform="start-pretest">Take the Practice Pre-Test</button>
-        <button type="button" class="btn btn-ghost" data-platform="show-groups">Browse study groups</button>
-        <a class="btn btn-ghost" href="https://www.skills.google/paths/1951" target="_blank" rel="noopener noreferrer">Open Google Skills</a>
-        <button type="button" class="btn btn-ghost" data-platform="open-invite">Forward invite</button>
+        <button type="button" class="btn btn-primary" data-home-scroll="home-explore">Explore open groups</button>
+        <button type="button" class="btn btn-ghost" data-groups-action="show-tab" data-tab="create">Create a group</button>
+        <button type="button" class="btn btn-ghost" data-groups-action="show-tab" data-tab="join">Join by invite code</button>
       </div>
+      <p class="beta-home-cta">
+        <button type="button" class="btn btn-ghost beta-home-cta-btn" data-platform="open-beta-tester">Register to be a beta tester</button>
+      </p>
     </div>
 
-    <section class="card pace-card" id="pace-panel-landing" data-pace-root aria-labelledby="pace-title">
-      <h2 id="pace-title">2-Week Pace or 4-Week Pace</h2>
-      <p class="section-copy">Pick the pace that fits your week. You can change it later.</p>
-      <div class="pace-choices" role="group" aria-label="Study pace">
-        <button type="button" class="btn btn-ghost pace-choice" data-pace-choice="2-week" aria-pressed="true">2-Week Pace (~4 hrs/week)</button>
-        <button type="button" class="btn btn-ghost pace-choice" data-pace-choice="4-week" aria-pressed="false">4-Week Pace (~2 hrs/week)</button>
-      </div>
-      <p class="zoom-options">Women &amp; Wine Zoom #1 is in early January for the 2-week pace. Women &amp; Wine Zoom #2 is at the end of January for the 4-week pace.</p>
-      <div class="plan-export">
-        <div class="invite-actions">
-          <button type="button" class="btn btn-ghost" data-pace-action="copy-plan">Copy plan</button>
-          <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
-          <button type="button" class="btn btn-ghost" data-pace-action="download-ics">Add to calendar</button>
-        </div>
-        <p class="invite-feedback" data-pace-feedback role="status" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section class="card commit-card" id="commit-panel-landing" data-commit-root aria-labelledby="commit-title-landing">
-      <div data-commit-prompt>
-        <h2 id="commit-title-landing">Do you want to commit?</h2>
-        <p class="section-copy">Save your study plan and pace. You can open your mail app afterward if you want a copy.</p>
-        <div class="commit-actions">
-          <button type="button" class="btn btn-primary" data-commit-action="yes">Yes, I'm in</button>
-          <button type="button" class="btn btn-ghost" data-commit-action="not-yet">Not yet</button>
-        </div>
-      </div>
-      <form data-commit-form hidden novalidate>
-        <h2>Do you want to commit?</h2>
-        <p class="section-copy">We'll use your <span data-commit-pace-label>2-Week Pace</span>. Switch if you want a different rhythm.</p>
-        <div class="pace-choices" role="group" aria-label="Study pace for emails">
-          <button type="button" class="btn btn-ghost pace-choice" data-pace-choice="2-week" aria-pressed="true">2-Week Pace (~4 hrs/week)</button>
-          <button type="button" class="btn btn-ghost pace-choice" data-pace-choice="4-week" aria-pressed="false">4-Week Pace (~2 hrs/week)</button>
-        </div>
-        <label for="commit-email-landing">Your email</label>
-        <input class="search-field commit-email" id="commit-email-landing" type="email" maxlength="160" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
-        <p class="privacy-note">Sign in with Google to save this plan. You can open your mail app afterward if you want a copy.</p>
-        <button type="submit" class="btn btn-primary">Save my study plan</button>
-        <p class="invite-feedback" data-commit-feedback role="status" aria-live="polite"></p>
-      </form>
-      <div data-commit-done hidden>
-        <h2>You're committed!</h2>
-        <p class="section-copy" data-commit-done-copy>Your study plan is saved. Open the email button if you want to send it from your mail app.</p>
-        <div class="commit-actions">
-          <a class="btn btn-primary" data-commit-mailto href="mailto:">Open study plan email</a>
-          <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
-          <button type="button" class="btn btn-ghost" data-pace-action="download-ics">Add to calendar</button>
-        </div>
-      </div>
-      <p class="section-copy" data-commit-note hidden>No pressure — browse anytime.</p>
-    </section>
-
-    <section class="card start-card" id="landing-main" aria-labelledby="start-title">
-      <h2 id="start-title">Get started</h2>
-      <p class="section-copy">Use a personal Google account for Google Skills. You can study here without an account.</p>
-      <ol class="start-steps">
-        <li>Open the Google Skills path: <a class="ext-link" href="https://www.skills.google/paths/1951" target="_blank" rel="noopener noreferrer">skills.google/paths/1951</a>.</li>
-        <li>Sign in with a personal Google account, then enroll or start Course 1.</li>
-        <li>Lessons and videos are free. Optional labs may need credits.</li>
-        <li>Read the official certification page for exam format and registration.</li>
-        <li>Take the 20-minute Study Group Practice Pre-Test. It is scored in your browser and is not an official Google exam.</li>
-      </ol>
-      <div class="landing-hero-actions">
-        <a class="btn btn-primary" href="https://cloud.google.com/learn/certification/generative-ai-leader" target="_blank" rel="noopener noreferrer">Official certification page</a>
-        <button type="button" class="btn btn-ghost" data-platform="start-pretest">Take the Practice Pre-Test</button>
-        <button type="button" class="btn btn-ghost" data-platform="explore-course">Open the study plan</button>
+    <section class="card expect-card" id="landing-main" aria-labelledby="expect-title">
+      <h2 id="expect-title">What to expect</h2>
+      <p class="section-copy">Tap a card to see how a study group works from the first week through exam prep.</p>
+      <div class="expect-grid" id="expect-grid">
+        <article class="expect-item">
+          <button type="button" class="expect-tile" data-expect-card="pace" aria-expanded="false" aria-controls="expect-detail-pace">
+            <span class="expect-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>
+            </span>
+            <strong>Pick a group and pace</strong>
+            <span>Choose a public group, then a 2-week to 90-day pace that matches the certification.</span>
+          </button>
+          <p class="expect-detail" id="expect-detail-pace" hidden>Each group follows one certification. You pick the pace when you join, and you can change it later in Hub.</p>
+        </article>
+        <article class="expect-item">
+          <button type="button" class="expect-tile" data-expect-card="plan" aria-expanded="false" aria-controls="expect-detail-plan">
+            <span class="expect-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16"></path></svg>
+            </span>
+            <strong>Weekly study plan</strong>
+            <span>Hub turns the official training path into a week-by-week plan you can copy or add to a calendar.</span>
+          </button>
+          <p class="expect-detail" id="expect-detail-plan" hidden>The plan lists the official modules for each week. Group #1 also includes the Google Skills syllabus for Generative AI Leader.</p>
+        </article>
+        <article class="expect-item">
+          <button type="button" class="expect-tile" data-expect-card="study" aria-expanded="false" aria-controls="expect-detail-study">
+            <span class="expect-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><rect x="5" y="4" width="14" height="16" rx="2"></rect><path d="M8 9h8M8 13h5"></path></svg>
+            </span>
+            <strong>Practice Pre-Test and Flashcards</strong>
+            <span>Study holds a 25- or 50-question Practice Pre-Test and Flashcards for review.</span>
+          </button>
+          <p class="expect-detail" id="expect-detail-study" hidden>The Study Group Practice Pre-Test is scored in your browser and is not an official exam. Flashcards help you lock in the key terms.</p>
+        </article>
+        <article class="expect-item">
+          <button type="button" class="expect-tile" data-expect-card="call" aria-expanded="false" aria-controls="expect-detail-call">
+            <span class="expect-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="M16 10l5-3v10l-5-3"></path></svg>
+            </span>
+            <strong>Optional Sunday video call</strong>
+            <span>If the host offers one, the group meets every other Sunday on a video call.</span>
+          </button>
+          <p class="expect-detail" id="expect-detail-call" hidden>Calls are optional. Async-only groups skip the video call and stay on the weekly plan.</p>
+        </article>
+        <article class="expect-item">
+          <button type="button" class="expect-tile" data-expect-card="cap" aria-expanded="false" aria-controls="expect-detail-cap">
+            <span class="expect-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false"><circle cx="9" cy="8" r="3"></circle><circle cx="16" cy="9" r="2.4"></circle><path d="M3.5 18.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7"></path></svg>
+            </span>
+            <strong>Groups stay small</strong>
+            <span>Each group is capped at 20 members so the Chat Room and progress board stay useful.</span>
+          </button>
+          <p class="expect-detail" id="expect-detail-cap" hidden>When a group reaches 20 members it closes to new joins. You can create another group for the same certification.</p>
+        </article>
       </div>
     </section>
 
-    <section class="card course-showcase" aria-labelledby="course1-title">
-      <p class="section-kicker" data-pace-kicker>2-Week Pace · ~4 hrs/week · Kickoff December 24, 2026</p>
-      <h2 id="course1-title">Study plan</h2>
-      <p class="section-copy" data-pace-plan-copy>This 2-week pace covers the Google Skills path quickly, then meets for Women &amp; Wine Zoom #1 in early January. Switch to the 4-week pace if you want a slower rhythm.</p>
-      <div class="plan-grid" id="plan-grid" data-plan-grid></div>
-      <div class="course-overview" id="landing-overview" data-course-overview></div>
-      <div class="landing-hero-actions">
-        <button type="button" class="btn btn-primary" data-platform="explore-course">Open the study hub</button>
-        <button type="button" class="btn btn-ghost" data-platform="start-pretest">Take the Practice Pre-Test</button>
+    <section class="card explore-card" id="home-explore" aria-labelledby="explore-title">
+      <div class="section-head">
+        <div>
+          <h2 id="explore-title">Explore open groups</h2>
+          <p class="section-copy">Public groups only. Meeting links and member lists stay inside each group after you join.</p>
+        </div>
       </div>
+      <div class="group-grid" id="home-open-groups"></div>
+      <p class="empty-state" id="home-groups-empty" hidden>No public groups are open right now. Create a group or join with an invite code.</p>
+      <div class="landing-hero-actions explore-actions">
+        <button type="button" class="btn btn-primary" data-groups-action="show-tab" data-tab="create">Create a group</button>
+        <button type="button" class="btn btn-ghost" data-groups-action="show-tab" data-tab="join">Join by invite code</button>
+        <button type="button" class="btn btn-ghost" data-platform="show-groups">See all group tools</button>
+      </div>
+      <p class="invite-feedback" data-groups-feedback role="status" aria-live="polite"></p>
     </section>
 
-    <div class="landing-grid">
-      <section class="card landing-card" aria-labelledby="invite-title">
-        <h2 id="invite-title">Forward invite</h2>
-        <p class="section-copy">Share the study group with a friend. Email opens in your mail app.</p>
-        <div class="invite-panel" data-invite-root>
-          <label for="invite-email">Friend's email <span class="optional-label">(optional)</span></label>
-          <input class="search-field invite-email" id="invite-email" type="email" maxlength="120" placeholder="friend@example.com" autocomplete="off" inputmode="email">
-          <div class="invite-actions">
-            <button type="button" class="btn btn-primary" data-platform="email-invite">Email invite</button>
-            <button type="button" class="btn btn-ghost" data-platform="copy-invite-link">Copy invite link</button>
-            <button type="button" class="btn btn-ghost" data-platform="copy-invite-message">Copy invite message</button>
-          </div>
-          <p class="invite-feedback" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-
-      <section class="card landing-card help-teaser" aria-labelledby="help-teaser-title">
-        <h2 id="help-teaser-title">Chat Room</h2>
-        <p class="section-copy">Ask a question or help someone else. Display names are 7 characters max.</p>
-        <button type="button" class="btn btn-primary" data-platform="open-help">Open the Chat Room</button>
-      </section>
-
-      <section class="card landing-card" aria-labelledby="board-teaser-title">
-        <h2 id="board-teaser-title">Group Progress Board</h2>
-        <p class="section-copy">See how the group is moving through the courses.</p>
-        <button type="button" class="btn btn-primary" data-platform="open-board">Open the progress board</button>
-      </section>
-
-      <section class="card landing-card" aria-labelledby="signin-title">
-        <h2 id="signin-title">Sign in</h2>
-        <p class="section-copy" id="signin-copy">Sign in with Google to save progress across devices. Your Google email stays private unless you save a study plan.</p>
-        <div class="auth-actions landing-auth" id="auth-actions-landing"></div>
-        <p class="platform-status" id="landing-status" role="status"></p>
-        <p class="privacy-note" id="signin-privacy-note"><span data-privacy-copy>You can browse without an account. Sign in to save progress, check in, and use the Chat Room.</span> <a href="privacy.html">Privacy details</a></p>
-        <button type="button" class="btn btn-primary landing-explore" data-platform="explore-course">Open the study hub</button>
-      </section>
-    </div>
+    <section class="card landing-card" aria-labelledby="signin-title">
+      <h2 id="signin-title">Sign in to join and save progress</h2>
+      <p class="section-copy" id="signin-copy">Sign in with Google to join a group, save progress across devices, and open Hub. Your Google email stays private unless you save a study plan.</p>
+      <div class="auth-actions landing-auth" id="auth-actions-landing"></div>
+      <p class="platform-status" id="landing-status" role="status"></p>
+      <p class="privacy-note" id="signin-privacy-note"><span data-privacy-copy>You can browse without an account. Sign in to save progress, check in, and use the Chat Room.</span> <a href="privacy.html">Privacy details</a></p>
+    </section>
   </section>
 
   <section class="groups-view" id="groups-view" hidden aria-labelledby="groups-home-title">
@@ -220,6 +190,26 @@
   <section class="group-detail-view" id="group-detail-view" hidden></section>
 
   <section class="group-manage-view" id="group-manage-view" hidden aria-labelledby="group-manage-title"></section>
+
+  <section class="hub-empty card hub-only" id="hub-empty" hidden aria-labelledby="hub-empty-title">
+    <p class="eyebrow">Your study space</p>
+    <h1 id="hub-empty-title">Hub opens after you join a group</h1>
+    <p class="hero-lead" id="hub-empty-copy">Sign in and join a study group to open Hub. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress.</p>
+    <div class="landing-hero-actions">
+      <button type="button" class="btn btn-primary" data-platform="show-landing">Explore groups on Home</button>
+      <button type="button" class="btn btn-ghost" data-platform="sign-google">Sign in with Google</button>
+    </div>
+  </section>
+
+  <div class="hub-context hub-only" id="hub-context">
+    <div>
+      <p class="section-kicker">Studying now</p>
+      <strong id="hub-context-name">Group #1 · Generative AI Leader</strong>
+    </div>
+    <button type="button" class="btn btn-ghost hub-switch-group" id="hub-switch-group" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-controls="group-switcher-menu">Switch group</button>
+  </div>
+
+  <section class="hub-alt-group hub-only" id="hub-alt-group" hidden></section>
 
   <div class="layout-shell hub-only" id="hub-shell">
     <div class="app-shell">
@@ -246,10 +236,13 @@
 
           <header class="hero">
             <p class="eyebrow" id="hero-kicker" data-pace-kicker>2-Week Pace · ~4 hrs/week · Kickoff December 24, 2026</p>
-            <h1>Currently studying for: Google Cloud Generative AI Leader</h1>
+            <h1 id="hub-hero-title">Currently studying for: Google Cloud Generative AI Leader</h1>
             <p class="hero-lead" data-pace-lead>Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Women &amp; Wine Zoom that matches your plan.</p>
             <dl class="fact-grid" id="fact-grid"></dl>
             <div class="callout" id="naming-callout"></div>
+            <div class="landing-hero-actions">
+              <button type="button" class="btn btn-primary" data-platform="start-pretest">Take the Practice Pre-Test</button>
+            </div>
           </header>
 
           <section class="card pace-card" id="pace-panel-hub" data-pace-root aria-labelledby="pace-title-hub">
@@ -632,6 +625,29 @@
       </div>
     </div>
   </div>
+
+  <div class="dialog-backdrop" id="beta-tester-dialog" hidden>
+    <div class="dialog beta-tester-dialog" role="dialog" aria-modal="true" aria-labelledby="beta-tester-title" aria-describedby="beta-tester-copy">
+      <h2 id="beta-tester-title">Register to be a beta tester</h2>
+      <p id="beta-tester-copy">Help shape AI Study Hub during the beta. You can change this anytime.</p>
+      <div id="beta-tester-signed-out">
+        <p class="section-copy">Sign in with Google first. We only use your account email to contact you about the beta.</p>
+        <button type="button" class="btn btn-primary" id="beta-tester-signin" data-platform="sign-google">Sign in with Google</button>
+      </div>
+      <div id="beta-tester-signed-in" hidden>
+        <label class="beta-toggle-row" for="beta-tester-toggle">
+          <input id="beta-tester-toggle" type="checkbox">
+          <span>Beta tester — OK to contact me about updates and feedback</span>
+        </label>
+        <p class="privacy-note">We'll only use your account email to contact you about AI Study Hub beta. You can turn this off anytime.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-platform="close-beta-tester">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="beta-toast" id="beta-toast" hidden role="status" aria-live="polite"></p>
 
   <div class="dialog-backdrop" id="invite-dialog" hidden>
     <div class="dialog invite-dialog" role="dialog" aria-modal="true" aria-labelledby="invite-dialog-title">

@@ -13,11 +13,13 @@ describe("AI Study Hub Firebase frontend", () => {
     const index = read("index.html");
     const privacy = read("privacy.html");
     const platform = read("js/platform.js");
-    assert.match(index, /<title>AI Study Hub<\/title>/);
-    assert.match(privacy, /<title>Privacy · AI Study Hub<\/title>/);
+    assert.match(index, /<title>AI Study Hub \(Beta\)<\/title>/);
+    assert.match(privacy, /<title>Privacy · AI Study Hub \(Beta\)<\/title>/);
+    assert.match(index, /property="og:title" content="AI Study Hub \(Beta\)"/);
+    assert.match(privacy, /property="og:title" content="Privacy · AI Study Hub \(Beta\)"/);
     assert.match(html, /AI Study Hub/);
     assert.match(html, /AI Study Group/);
-    assert.match(platform, /"AI Study Hub"/);
+    assert.match(platform, /"AI Study Hub \(Beta\)"/);
     assert.match(platform, /Join me in the AI Study Group/);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
@@ -82,7 +84,7 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(rules, /function validPace\(value\)/);
     assert.match(rules, /value in \['2-week', '4-week'\]/);
     assert.match(rules, /validOptionalPace\(\)/);
-    assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt'\]\)/);
+    assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt'\]\)/);
   });
 
   it("keeps the moderator email out of public HTML, CSS, and JS", () => {
@@ -313,21 +315,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228g",
-      "js/redirect.js?v=20261228g",
-      "js/firebase-init.js?v=20261228g",
-      "js/cyborg-avatar.js?v=20261228g",
-      "js/drawer-swipe.js?v=20261228g",
-      "js/hub-pages.js?v=20261228g",
-      "js/cert-catalog.js?v=20261228g",
-      "js/groups.js?v=20261228g",
-      "js/groups-ui.js?v=20261228g",
-      "app.js?v=20261228g"
+      "styles.css?v=20261228j",
+      "js/redirect.js?v=20261228j",
+      "js/firebase-init.js?v=20261228j",
+      "js/cyborg-avatar.js?v=20261228j",
+      "js/drawer-swipe.js?v=20261228j",
+      "js/hub-pages.js?v=20261228j",
+      "js/cert-catalog.js?v=20261228j",
+      "js/groups.js?v=20261228j",
+      "js/groups-ui.js?v=20261228j",
+      "app.js?v=20261228j"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228g/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228g/);
+    assert.match(privacy, /styles\.css\?v=20261228j/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228j/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -460,6 +462,16 @@ describe("AI Study Hub Firebase frontend", () => {
     const platform = read("js/platform.js");
     const privacy = read("privacy.html");
     assert.match(html, /<strong>AI Study Hub<\/strong>/);
+    assert.match(html, /class="beta-badge"[^>]*>Beta</);
+    assert.match(html, /aria-label="AI Study Hub, beta"/);
+    assert.match(privacy, /class="beta-badge"[^>]*>Beta</);
+    assert.match(privacy, /aria-label="AI Study Hub, beta"/);
+    assert.match(css, /\.beta-badge \{[\s\S]*background: #e0b03a/);
+    assert.match(css, /\.beta-badge \{[\s\S]*color: #1c2430/);
+    assert.match(css, /\.beta-badge \{[\s\S]*text-transform: uppercase/);
+    assert.match(css, /\.beta-badge \{[\s\S]*white-space: nowrap/);
+    assert.match(css, /\.brand-copy \{[\s\S]*flex-wrap: nowrap/);
+    assert.match(platform, /AI Study Hub \(Beta\)/);
     assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*study together[\s\S]*<section class="landing-view"/);
     assert.match(html, /study together/);
     assert.doesNotMatch(privacy, /<div class="platform-top">[\s\S]*study together[\s\S]*<main class="privacy-shell"/);
@@ -474,6 +486,59 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(css, /\.user-menu-dropdown/);
     assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
     assert.match(css, /@media \(max-width: 759px\) \{[\s\S]*\.platform-top[\s\S]*width: 100%/);
+  });
+
+  it("makes Home an explore page and Hub the selected study group", () => {
+    const html = read("index.html");
+    const css = read("styles.css");
+    const groupsUi = read("js/groups-ui.js");
+    const platform = read("js/platform.js");
+    const pages = read("js/hub-pages.js");
+    const app = read("app.js");
+    assert.match(html, /id="landing-title">AI Study Hub</);
+    assert.match(html, /Google Cloud Skills Boost/);
+    assert.match(html, /AWS Skill Builder/);
+    assert.match(html, /Microsoft Learn/);
+    assert.match(html, /Claude Academy/);
+    assert.match(html, /OpenAI Academy/);
+    assert.match(html, /Grok University/);
+    assert.match(html, /Hugging Face Learn/);
+    assert.match(html, /up to 90 days/);
+    assert.match(html, /id="expect-title">What to expect</);
+    assert.match(html, /data-expect-card="pace"/);
+    assert.match(html, /data-expect-card="study"/);
+    assert.match(html, /25- or 50-question Practice Pre-Test/);
+    assert.match(html, /capped at 20 members/);
+    assert.match(html, /id="home-open-groups"/);
+    assert.match(html, /id="home-groups-empty"/);
+    assert.match(html, /Join by invite code/);
+    assert.match(html, /Create a group/);
+    assert.doesNotMatch(html, /id="pace-panel-landing"/);
+    assert.doesNotMatch(html, /id="commit-panel-landing"/);
+    assert.doesNotMatch(html, /id="plan-grid"/);
+    assert.match(html, /id="hub-empty"/);
+    assert.match(html, /Explore groups on Home/);
+    assert.match(html, /id="hub-switch-group"/);
+    assert.match(html, /id="hub-context-name"/);
+    assert.match(html, /id="hub-alt-group"/);
+    assert.match(html, /<nav class="hub-nav hub-only" id="hub-nav"/);
+    assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*id="hub-nav"[\s\S]*<\/div>\s*<nav class="hub-nav/);
+    assert.match(css, /\.hub-nav \{[\s\S]*overflow-x: auto/);
+    assert.match(css, /\.hub-nav \.nav-btn \{[\s\S]*min-height: 44px/);
+    assert.match(css, /body\.is-hub \.hub-nav \{[\s\S]*position: sticky/);
+    assert.match(css, /\.hub-nav \.nav-btn\[aria-current="page"\]|app-nav \.nav-btn\[aria-current="page"\],\s*\.hub-nav \.nav-btn\[aria-current="page"\]/);
+    assert.match(groupsUi, /renderExploreHome/);
+    assert.match(groupsUi, /Sign in to join/);
+    assert.match(groupsUi, /hubHasAccess/);
+    assert.match(groupsUi, /preview-aws-circle/);
+    assert.match(groupsUi, /Cloud Architect Circle/);
+    assert.match(platform, /renderHubSpace/);
+    assert.match(platform, /state.view = "landing"/);
+    assert.match(pages, /iconMarkup/);
+    assert.match(app, /iconMarkup/);
+    assert.match(app, /headerHeight/);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(ids.length, new Set(ids).size);
   });
 
   it("uses charcoal and slate accents with readable contrast tokens", () => {

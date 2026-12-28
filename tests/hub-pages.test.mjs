@@ -51,6 +51,9 @@ describe("Hub page routing and Chat Room helpers", () => {
     );
     assert.equal(pages.PAGES.some((page) => page.label === "Study"), true);
     assert.equal(pages.PAGES.some((page) => page.label === "Pre-Test" || page.label === "Flashcards"), false);
+    assert.match(pages.iconMarkup("overview"), /<svg /);
+    assert.match(pages.iconMarkup("study"), /<svg /);
+    assert.equal(pages.PAGES.every((page) => Boolean(page.icon)), true);
   });
 
   it("filters, searches, and sorts Chat Room posts", () => {

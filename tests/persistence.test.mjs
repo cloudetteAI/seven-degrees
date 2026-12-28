@@ -282,7 +282,7 @@ describe("Firestore pace validation", () => {
   it("lets users/{userId} store an optional valid pace without dropping existing checks", () => {
     assert.match(userValidator, /noPrivateIdentity\(\)/);
     assert.match(userValidator, /validOptionalPace\(\)/);
-    assert.match(userValidator, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt'\]\)/);
+    assert.match(userValidator, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt'\]\)/);
     assert.match(userValidator, /hasAll\(\['nickname', 'avatar', 'accentColor', 'progress', 'updatedAt'\]\)/);
     assert.doesNotMatch(userValidator, /hasAll\(\[[^\]]*pace/);
     assert.match(rules, /function validOptionalPace\(\) \{\s*return !\('pace' in request\.resource\.data\)\s*\|\| validPace\(request\.resource\.data\.pace\);/);

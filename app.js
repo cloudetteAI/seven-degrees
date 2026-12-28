@@ -336,14 +336,23 @@
     els.naming.appendChild(el("span", { text: data.exam.namingCallout }));
   }
 
-  function stickyHeaderOffset() {
+  function headerHeight() {
     var header = document.querySelector(".platform-top");
-    if (!header) return 12;
-    return Math.ceil(header.getBoundingClientRect().height) + 12;
+    if (!header) return 0;
+    return Math.ceil(header.getBoundingClientRect().height);
+  }
+
+  function stickyHeaderOffset() {
+    var extra = 0;
+    var hubNav = document.getElementById("hub-nav");
+    if (hubNav && document.body.classList.contains("is-hub") && !document.body.classList.contains("hub-locked")) {
+      extra = Math.ceil(hubNav.getBoundingClientRect().height);
+    }
+    return headerHeight() + extra + 12;
   }
 
   function syncStickyHeaderOffset() {
-    document.documentElement.style.setProperty("--sticky-header-h", stickyHeaderOffset() - 12 + "px");
+    document.documentElement.style.setProperty("--sticky-header-h", headerHeight() + "px");
   }
 
   function scrollSectionIntoView(section) {
@@ -426,8 +435,12 @@
         className: "nav-btn",
         "data-action": "view",
         "data-view": item.id,
-        text: item.label
+        "aria-label": item.label
       });
+      if (root.HubPages && typeof root.HubPages.iconMarkup === "function") {
+        btn.innerHTML = root.HubPages.iconMarkup(item.id);
+      }
+      btn.appendChild(document.createTextNode(item.label));
       if (ui.view === item.id) btn.setAttribute("aria-current", "page");
       nav.appendChild(btn);
     });

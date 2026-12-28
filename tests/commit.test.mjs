@@ -338,10 +338,11 @@ describe("Commitments Firestore rules", () => {
 });
 
 describe("Do you want to commit UI", () => {
-  it("places the commit card beside the pace plan on the landing page and hub", () => {
+  it("places the commit card beside the pace plan on the hub", () => {
     const html = read("index.html");
     const css = read("styles.css");
-    assert.match(html, /id="commit-panel-landing"/);
+    assert.doesNotMatch(html, /id="commit-panel-landing"/);
+    assert.doesNotMatch(html, /id="pace-panel-landing"/);
     assert.match(html, /id="commit-panel-hub"/);
     assert.match(html, /Do you want to commit\?/);
     assert.match(html, /Yes, I'm in/);
@@ -356,18 +357,14 @@ describe("Do you want to commit UI", () => {
     assert.match(read("js/pace.js"), /syncCommitEmail/);
     assert.match(html, /You're committed!/);
     assert.match(html, /Open study plan email/);
-    assert.match(html, /id="commit-email-landing"[^>]*type="email"/);
     assert.match(html, /id="commit-email-hub"[^>]*type="email"/);
     assert.doesNotMatch(html, /pace-email/);
     assert.doesNotMatch(html, /Email to myself/);
     assert.doesNotMatch(html, /data-pace-action="email-plan"/);
     assert.match(css, /\.commit-card/);
     assert.match(css, /\.commit-actions/);
-    const landingPace = html.indexOf('id="pace-panel-landing"');
-    const landingCommit = html.indexOf('id="commit-panel-landing"');
     const hubPace = html.indexOf('id="pace-panel-hub"');
     const hubCommit = html.indexOf('id="commit-panel-hub"');
-    assert.ok(landingPace >= 0 && landingCommit > landingPace);
     assert.ok(hubPace >= 0 && hubCommit > hubPace);
   });
 
