@@ -773,6 +773,15 @@ button:focus-visible,
   border-color: var(--navy);
 }
 
+.pretest-selector,
+.pretest-domains {
+  margin-top: 12px;
+}
+
+.pretest-progress {
+  margin: 0 0 12px;
+}
+
 .quiz-meta {
   display: flex;
   justify-content: space-between;
@@ -1700,7 +1709,8 @@ body.is-landing .platform-top {
 .platform-top .btn-primary,
 .platform-top .toolbar-toggle,
 .platform-top .progress-toggle,
-.platform-top .invite-toggle {
+.platform-top .invite-toggle,
+.platform-top .groups-toggle {
   background: var(--header-elev);
   color: var(--header-text);
   border: 1px solid var(--header-line);
@@ -1839,12 +1849,124 @@ body.is-landing .layout-shell,
 body.is-landing .study-toolbar,
 body.is-landing .toolbar-backdrop,
 body.is-landing .progress-sidebar,
-body.is-landing .progress-backdrop {
+body.is-landing .progress-backdrop,
+body.is-groups .hub-only,
+body.is-group-detail .hub-only {
   display: none !important;
 }
 
-body.is-hub .landing-view {
+body.is-hub .landing-view,
+body.is-groups .landing-view,
+body.is-group-detail .landing-view {
   display: none !important;
+}
+
+body.is-landing .groups-view,
+body.is-landing .group-detail-view,
+body.is-hub .groups-view,
+body.is-hub .group-detail-view,
+body.is-groups .layout-shell,
+body.is-groups .study-toolbar,
+body.is-groups .toolbar-backdrop,
+body.is-groups .progress-sidebar,
+body.is-groups .progress-backdrop,
+body.is-groups .group-detail-view,
+body.is-group-detail .layout-shell,
+body.is-group-detail .study-toolbar,
+body.is-group-detail .toolbar-backdrop,
+body.is-group-detail .progress-sidebar,
+body.is-group-detail .progress-backdrop,
+body.is-group-detail .groups-view {
+  display: none !important;
+}
+
+.groups-view,
+.group-detail-view {
+  width: min(1120px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 16px 0 24px;
+}
+
+.groups-hero {
+  margin-bottom: 16px;
+}
+
+.groups-tabs,
+.group-filters,
+.group-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.groups-tabs {
+  margin: 0 0 12px;
+}
+
+.groups-tab.is-selected,
+.groups-tab[aria-pressed="true"] {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.groups-panel,
+.group-detail-view .card {
+  margin-top: 12px;
+}
+
+.group-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.group-card h3 {
+  margin: 4px 0;
+}
+
+.group-meta {
+  margin: 4px 0;
+  color: var(--ink-soft);
+}
+
+.group-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.group-form label,
+.group-radio {
+  font-weight: 700;
+}
+
+.group-radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+}
+
+.group-member-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.group-filters .search-field,
+.group-filters .chat-select {
+  flex: 1 1 180px;
+}
+
+@media (min-width: 760px) {
+  .group-grid {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .site-footer {

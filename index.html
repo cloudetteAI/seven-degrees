@@ -6,24 +6,28 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; style-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src https://accounts.google.com https://apis.google.com https://ai-study-group-hub-17fe5.firebaseapp.com https://ai-study-group-hub-17fe5.web.app; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://ai-study-group-hub-17fe5.firebaseapp.com;">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>AI Study Hub</title>
-  <meta name="description" content="AI Study Hub for the AI Study Group. Study Google Cloud Generative AI Leader together.">
+  <meta name="description" content="AI Study Hub for study groups. Browse open groups, join with an invite, or keep studying Google Cloud Generative AI Leader.">
   <meta name="theme-color" content="#1c2430">
   <meta property="og:title" content="AI Study Hub">
   <meta property="og:description" content="Study Google Cloud Generative AI Leader together with the AI Study Group.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261228b">
-  <script src="js/redirect.js?v=20261228b"></script>
-  <script type="module" src="js/firebase-init.js?v=20261228b"></script>
-  <script src="js/catalog.js?v=20261228b" defer></script>
-  <script src="js/course-genai-leader.js?v=20261228b" defer></script>
-  <script src="js/pace.js?v=20261228b" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261228b" defer></script>
-  <script src="js/drawer-swipe.js?v=20261228b" defer></script>
-  <script src="js/hub-pages.js?v=20261228b" defer></script>
-  <script src="app.js?v=20261228b" defer></script>
-  <script src="js/platform.js?v=20261228b" defer></script>
-  <script src="js/main.js?v=20261228b" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261228c">
+  <script src="js/redirect.js?v=20261228c"></script>
+  <script type="module" src="js/firebase-init.js?v=20261228c"></script>
+  <script src="js/catalog.js?v=20261228c" defer></script>
+  <script src="js/cert-catalog.js?v=20261228c" defer></script>
+  <script src="js/course-genai-leader.js?v=20261228c" defer></script>
+  <script src="js/pace.js?v=20261228c" defer></script>
+  <script src="js/pretest.js?v=20261228c" defer></script>
+  <script src="js/groups.js?v=20261228c" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261228c" defer></script>
+  <script src="js/drawer-swipe.js?v=20261228c" defer></script>
+  <script src="js/hub-pages.js?v=20261228c" defer></script>
+  <script src="app.js?v=20261228c" defer></script>
+  <script src="js/platform.js?v=20261228c" defer></script>
+  <script src="js/groups-ui.js?v=20261228c" defer></script>
+  <script src="js/main.js?v=20261228c" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
@@ -44,6 +48,7 @@
     </button>
     <div class="course-switcher hub-only" id="course-switcher" aria-label="Course catalog"></div>
     <div class="auth-actions" id="auth-actions"></div>
+    <button type="button" class="btn btn-ghost groups-toggle" data-platform="show-groups">Groups</button>
     <button type="button" class="btn btn-ghost progress-toggle hub-only" data-platform="toggle-progress">My progress</button>
     <button type="button" class="btn btn-ghost invite-toggle hub-only" data-platform="open-invite">Forward invite</button>
     <button type="button" class="btn btn-primary toolbar-toggle hub-only" data-platform="toggle-toolbar">This week</button>
@@ -58,6 +63,7 @@
       <p class="hero-lead" data-pace-lead>Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Women &amp; Wine Zoom that matches your plan.</p>
       <div class="landing-hero-actions">
         <button type="button" class="btn btn-primary" data-platform="start-pretest">Take the Practice Pre-Test</button>
+        <button type="button" class="btn btn-ghost" data-platform="show-groups">Browse study groups</button>
         <a class="btn btn-ghost" href="https://www.skills.google/paths/1951" target="_blank" rel="noopener noreferrer">Open Google Skills</a>
         <button type="button" class="btn btn-ghost" data-platform="open-invite">Forward invite</button>
       </div>
@@ -182,6 +188,18 @@
       </section>
     </div>
   </section>
+
+  <section class="groups-view" id="groups-view" hidden aria-labelledby="groups-home-title">
+    <div class="landing-hero groups-hero">
+      <p class="eyebrow">Study together</p>
+      <h1 id="groups-home-title">Study groups</h1>
+      <p class="hero-lead">Join Group #1 for Google Cloud Generative AI Leader, browse public groups, or create a group from the preset certification list.</p>
+    </div>
+    <nav class="groups-tabs" id="groups-tabs" aria-label="Study group sections"></nav>
+    <div class="card groups-panel" id="groups-panel"></div>
+  </section>
+
+  <section class="group-detail-view" id="group-detail-view" hidden></section>
 
   <div class="layout-shell hub-only" id="hub-shell">
     <div class="app-shell">

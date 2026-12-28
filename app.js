@@ -69,6 +69,7 @@
     quizChoice: null,
     retryMode: false,
     pretestMode: false,
+    pretestSelecting: false,
     cardIndex: 0,
     cardFlipped: false,
     search: ""
@@ -93,7 +94,9 @@
         answers: {},
         completed: false,
         score: 0,
-        total: 0
+        total: 0,
+        length: 0,
+        questionIds: []
       }
     };
   }
@@ -110,6 +113,10 @@
     bag.completed = input.completed === true;
     bag.total = Number.isInteger(input.total) && input.total >= 0 ? input.total : (fallbackTotal || 0);
     bag.score = Number.isInteger(input.score) && input.score >= 0 ? input.score : 0;
+    bag.length = input.length === 25 || input.length === 50 ? input.length : 0;
+    bag.questionIds = Array.isArray(input.questionIds)
+      ? input.questionIds.filter(function (id) { return typeof id === "string" && /^q[0-9]+$/.test(id); }).slice(0, 50)
+      : [];
     return bag;
   }
 
@@ -251,9 +258,19 @@
     return data.quiz.filter(function (q) { return answers[q.id] === q.answer; }).length;
   }
 
-  function pretestQuestions() {
+  function pretestBank() {
     var ids = (data.overview && data.overview.pretestQuestionIds) || [];
+    if (!ids.length) return data.quiz.slice();
     return data.quiz.filter(function (q) { return ids.indexOf(q.id) !== -1; });
+  }
+
+  function pretestQuestions() {
+    var helper = root.StudyPretest;
+    if (state.pretest.questionIds && state.pretest.questionIds.length && helper) {
+      return helper.questionsFromIds(pretestBank(), state.pretest.questionIds);
+    }
+    if (state.pretest.length === 50) return pretestBank();
+    return [];
   }
 
   function pretestScoreFromAnswers(answers) {
@@ -361,7 +378,7 @@
     }
     if (copy) {
       copy.textContent = ui.pretestMode
-        ? "A 20-minute practice set scored in your browser. This is not an official Google exam."
+        ? "Choose 25 or 50 practice questions. This set is scored in your browser and is not an official Google exam."
         : "Practice questions for this study group. These are not official Google exam questions.";
     }
   }
@@ -945,6 +962,10 @@
         el("strong", { text: "Study Group Practice Pre-Test" }),
         el("p", { text: "Written for our study group based on Google's official exam domains and scored locally in your browser—not an official Google exam." })
       ]));
+      if (ui.pretestSelecting || !pretestQuestions().length) {
+        renderPretestSelector();
+        return;
+      }
     }
 
     if (ui.retryMode && questions.length === 0) {
@@ -974,6 +995,17 @@
         el("strong", { text: correct + " / " + questions.length }),
         el("p", { text: summaryCopy })
       ]));
+      if (ui.pretestMode && root.StudyPretest) {
+        var feedback = el("div", { className: "pretest-domains" });
+        feedback.appendChild(el("h3", { text: "Domain feedback" }));
+        root.StudyPretest.domainFeedback(questions, bag.answers, data.domains).forEach(function (row) {
+          feedback.appendChild(el("p", {
+            className: "group-meta",
+            text: row.label + ": " + row.correct + " / " + row.total
+          }));
+        });
+        els.quizPanel.appendChild(feedback);
+      }
       els.quizPanel.appendChild(quizActionRow(true));
       return;
     }
@@ -984,6 +1016,20 @@
       el("span", { text: "Question " + (ui.quizIndex + 1) + " of " + questions.length }),
       el("span", { text: domainLabel(question.domain) })
     ]));
+    if (ui.pretestMode) {
+      var meter = el("div", {
+        className: "bar pretest-progress",
+        role: "progressbar",
+        "aria-valuemin": "0",
+        "aria-valuemax": String(questions.length),
+        "aria-valuenow": String(ui.quizIndex + (answered ? 1 : 0)),
+        "aria-label": "Pre-test progress"
+      });
+      var fill = el("span");
+      fill.style.width = Math.round(((ui.quizIndex + (answered ? 1 : 0)) / questions.length) * 100) + "%";
+      meter.appendChild(fill);
+      els.quizPanel.appendChild(meter);
+    }
     els.quizPanel.appendChild(el("p", { className: "quiz-prompt", text: question.prompt }));
 
     var list = el("div", { className: "choice-list" });
@@ -1130,8 +1176,51 @@
     });
   }
 
+  function renderPretestSelector() {
+    var box = el("div", { className: "pretest-selector" }, [
+      el("h3", { text: "Choose a pre-test length" }),
+      el("p", { className: "section-copy", text: "25 questions samples every exam domain. 50 questions runs the full practice bank." })
+    ]);
+    var row = el("div", { className: "pace-choices", role: "group", "aria-label": "Pre-test length" });
+    [25, 50].forEach(function (length) {
+      row.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost pace-choice",
+        "data-action": "pretest-length",
+        "data-length": String(length),
+        text: length + " questions"
+      }));
+    });
+    box.appendChild(row);
+    els.quizPanel.appendChild(box);
+  }
+
+  function beginPretest(length) {
+    var helper = root.StudyPretest;
+    var chosen = helper && helper.isValidLength(length) ? length : 25;
+    var sampled = helper ? helper.sampleQuestions(pretestBank(), chosen) : pretestBank().slice(0, chosen);
+    state.pretest = {
+      answers: {},
+      completed: false,
+      score: 0,
+      total: sampled.length,
+      length: chosen,
+      questionIds: sampled.map(function (question) { return question.id; })
+    };
+    ui.pretestMode = true;
+    ui.pretestSelecting = false;
+    ui.quizFilter = "all";
+    ui.quizIndex = 0;
+    ui.quizLocked = false;
+    ui.quizChoice = null;
+    ui.retryMode = false;
+    persistAndRefresh();
+    renderQuiz();
+  }
+
   function startPretest() {
     ui.pretestMode = true;
+    ui.pretestSelecting = true;
     ui.quizFilter = "all";
     ui.quizIndex = 0;
     ui.quizLocked = false;
@@ -1233,6 +1322,10 @@
       startPretest();
       return;
     }
+    if (action === "pretest-length") {
+      beginPretest(Number(target.getAttribute("data-length")));
+      return;
+    }
     if (action === "jump-practice") {
       var nextView = target.getAttribute("data-jump-view");
       var filter = target.getAttribute("data-filter");
@@ -1299,7 +1392,8 @@
     }
     if (action === "quiz-restart") {
       if (ui.pretestMode) {
-        state.pretest = { answers: {}, completed: false, score: 0, total: pretestQuestions().length };
+        state.pretest = { answers: {}, completed: false, score: 0, total: 0, length: 0, questionIds: [] };
+        ui.pretestSelecting = true;
       } else {
         var restartPool = data.quiz.filter(function (q) {
           return ui.quizFilter === "all" || q.domain === ui.quizFilter;
