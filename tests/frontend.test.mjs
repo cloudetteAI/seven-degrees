@@ -4,19 +4,22 @@ import { describe, it } from "node:test";
 import { spawnSync } from "node:child_process";
 import { readRepo as read, repoPath } from "./repo-path.mjs";
 
-describe("AI Study Hub Firebase frontend", () => {
+describe("The Hive Firebase frontend", () => {
   it("keeps required branding and omits private names", () => {
     const html = read("index.html") + read("privacy.html") + read("README.md");
     const index = read("index.html");
     const privacy = read("privacy.html");
     const platform = read("js/platform.js");
-    assert.match(index, /<title>AI Study Hub \(Beta\)<\/title>/);
-    assert.match(privacy, /<title>Privacy · AI Study Hub \(Beta\)<\/title>/);
-    assert.match(index, /property="og:title" content="AI Study Hub \(Beta\)"/);
-    assert.match(privacy, /property="og:title" content="Privacy · AI Study Hub \(Beta\)"/);
-    assert.match(html, /AI Study Hub/);
+    assert.match(index, /<title>The Hive: AI Study Groups \(Beta\)<\/title>/);
+    assert.match(privacy, /<title>Privacy · The Hive \(Beta\)<\/title>/);
+    assert.match(index, /property="og:title" content="The Hive: AI Study Groups \(Beta\)"/);
+    assert.match(privacy, /property="og:title" content="Privacy · The Hive \(Beta\)"/);
+    assert.match(index, /property="og:description" content="Study AI, cloud &amp; tech certs together\."/);
+    assert.match(html, /The Hive: AI Study Groups/);
+    assert.match(html, /Study AI, cloud &amp; tech certs together\./);
     assert.match(html, /AI Study Group/);
-    assert.match(platform, /"AI Study Hub \(Beta\)"/);
+    assert.match(platform, /"The Hive: AI Study Groups \(Beta\)"/);
+    assert.doesNotMatch(index + privacy, /AI Study Hub/);
     assert.match(platform, /Join me in the AI Study Group/);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
@@ -314,21 +317,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228k",
-      "js/redirect.js?v=20261228k",
-      "js/firebase-init.js?v=20261228k",
-      "js/cyborg-avatar.js?v=20261228k",
-      "js/drawer-swipe.js?v=20261228k",
-      "js/hub-pages.js?v=20261228k",
-      "js/cert-catalog.js?v=20261228k",
-      "js/groups.js?v=20261228k",
-      "js/groups-ui.js?v=20261228k",
-      "app.js?v=20261228k"
+      "styles.css?v=20261228l",
+      "js/redirect.js?v=20261228l",
+      "js/firebase-init.js?v=20261228l",
+      "js/cyborg-avatar.js?v=20261228l",
+      "js/drawer-swipe.js?v=20261228l",
+      "js/hub-pages.js?v=20261228l",
+      "js/cert-catalog.js?v=20261228l",
+      "js/groups.js?v=20261228l",
+      "js/groups-ui.js?v=20261228l",
+      "app.js?v=20261228l"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228k/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228k/);
+    assert.match(privacy, /styles\.css\?v=20261228l/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228l/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -465,17 +468,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const css = read("styles.css");
     const platform = read("js/platform.js");
     const privacy = read("privacy.html");
-    assert.match(html, /<strong>AI Study Hub<\/strong>/);
+    assert.match(html, /<strong>The Hive: AI Study Groups<\/strong>/);
     assert.match(html, /class="beta-badge"[^>]*>Beta</);
-    assert.match(html, /aria-label="AI Study Hub, beta"/);
+    assert.match(html, /aria-label="The Hive: AI Study Groups, beta"/);
     assert.match(privacy, /class="beta-badge"[^>]*>Beta</);
-    assert.match(privacy, /aria-label="AI Study Hub, beta"/);
+    assert.match(privacy, /aria-label="The Hive: AI Study Groups, beta"/);
     assert.match(css, /\.beta-badge \{[\s\S]*background: #e0b03a/);
     assert.match(css, /\.beta-badge \{[\s\S]*color: #1c2430/);
     assert.match(css, /\.beta-badge \{[\s\S]*text-transform: uppercase/);
     assert.match(css, /\.beta-badge \{[\s\S]*white-space: nowrap/);
     assert.match(css, /\.brand-copy \{[\s\S]*flex-wrap: nowrap/);
-    assert.match(platform, /AI Study Hub \(Beta\)/);
+    assert.match(platform, /The Hive: AI Study Groups \(Beta\)/);
+    assert.match(css, /\.brand-copy strong \{[\s\S]*font-weight: 800/);
+    assert.match(css, /\.brand-copy strong \{[\s\S]*letter-spacing: -0\.03em/);
+    assert.match(css, /--honeycomb-gold:/);
+    assert.match(css, /stroke-opacity='0\.05'/);
     assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*study together[\s\S]*<section class="landing-view"/);
     assert.match(html, /study together/);
     assert.doesNotMatch(privacy, /<div class="platform-top">[\s\S]*study together[\s\S]*<main class="privacy-shell"/);
@@ -499,7 +506,8 @@ describe("AI Study Hub Firebase frontend", () => {
     const platform = read("js/platform.js");
     const pages = read("js/hub-pages.js");
     const app = read("app.js");
-    assert.match(html, /id="landing-title">AI Study Hub</);
+    assert.match(html, /id="landing-title">The Hive: AI Study Groups</);
+    assert.match(html, /class="landing-tagline">Study AI, cloud &amp; tech certs together\.</);
     assert.match(html, /Google Cloud Skills Boost/);
     assert.match(html, /AWS Skill Builder/);
     assert.match(html, /Microsoft Learn/);
@@ -545,14 +553,15 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.equal(ids.length, new Set(ids).size);
   });
 
-  it("uses charcoal and slate accents with readable contrast tokens", () => {
+  it("uses honey and gold accents with readable contrast tokens", () => {
     const css = read("styles.css");
     assert.match(css, /--ink: #1c2430/);
     assert.match(css, /--navy: #1e293b/);
-    assert.match(css, /--header: #1c2430/);
+    assert.match(css, /--header: #e8b93a/);
+    assert.match(css, /--header-text: #1c2430/);
     assert.match(css, /--line: #c5ced8/);
-    assert.match(css, /\.platform-top \{[\s\S]*background: var\(--header\)/);
-    assert.match(css, /\.site-footer \{[\s\S]*background: var\(--header\)/);
+    assert.match(css, /\.platform-top \{[\s\S]*background-color: var\(--header\)/);
+    assert.match(css, /\.site-footer \{[\s\S]*background-color: var\(--header\)/);
     assert.match(css, /\.btn-primary \{[\s\S]*#1c2430/);
     assert.match(css, /\.card \{[\s\S]*border: 1px solid #94a3b8/);
     assert.match(css, /\.chip\[aria-pressed="true"\] \{[\s\S]*background: var\(--navy\)/);

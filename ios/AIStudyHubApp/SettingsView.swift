@@ -30,7 +30,7 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .confirmationDialog(
-            "Delete your AI Study Hub account?",
+            "Delete your Hive account?",
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {

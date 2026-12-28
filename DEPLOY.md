@@ -1,4 +1,4 @@
-# Deploy the AI Study Hub
+# Deploy The Hive: AI Study Groups
 
 Target: Firebase Hosting for project `ai-study-group-hub-17fe5` at `https://ai-study-group-hub-17fe5.web.app`.
 

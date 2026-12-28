@@ -1,4 +1,4 @@
-# AI Study Hub governance
+# The Hive: AI Study Groups governance
 
 Security comes first, then efficiency, then keeping stored data at a low classification.
 
