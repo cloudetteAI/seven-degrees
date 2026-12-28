@@ -2,16 +2,34 @@
   "use strict";
 
   var PAGES = [
-    { id: "overview", hash: "overview", label: "Overview" },
-    { id: "help", hash: "chat-room", label: "Chat Room" },
-    { id: "courses", hash: "courses", label: "Courses" },
-    { id: "study", hash: "study", label: "Study" },
-    { id: "plan", hash: "plan", label: "Plan" },
-    { id: "quiz", hash: "quiz", label: "Quiz" },
-    { id: "domains", hash: "domains", label: "Domains" },
-    { id: "board", hash: "board", label: "Board" },
-    { id: "links", hash: "links", label: "Links" }
+    { id: "overview", hash: "overview", label: "Overview", icon: "overview" },
+    { id: "help", hash: "chat-room", label: "Chat Room", icon: "chat" },
+    { id: "courses", hash: "courses", label: "Courses", icon: "courses" },
+    { id: "study", hash: "study", label: "Study", icon: "study" },
+    { id: "plan", hash: "plan", label: "Plan", icon: "plan" },
+    { id: "quiz", hash: "quiz", label: "Quiz", icon: "quiz" },
+    { id: "domains", hash: "domains", label: "Domains", icon: "domains" },
+    { id: "board", hash: "board", label: "Board", icon: "board" },
+    { id: "links", hash: "links", label: "Links", icon: "links" }
   ];
+
+  var PAGE_ICONS = {
+    overview: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg>',
+    chat: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M5 6h14v9H8l-3 3V6z"></path></svg>',
+    courses: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M5 5h10a3 3 0 0 1 3 3v11H8a3 3 0 0 0-3 3V5z"></path><path d="M8 5v14"></path></svg>',
+    study: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2"></rect><path d="M8 9h8M8 13h5"></path></svg>',
+    plan: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16"></path></svg>',
+    quiz: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M9 12l2 2 4-4"></path></svg>',
+    domains: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"></path></svg>',
+    board: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M5 19V9M12 19V5M19 19v-7"></path></svg>',
+    links: '<svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"></path><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"></path></svg>'
+  };
+
+  function iconMarkup(pageId) {
+    var page = pageById(pageId);
+    var key = page && page.icon ? page.icon : pageId;
+    return PAGE_ICONS[key] || PAGE_ICONS.overview;
+  }
 
   var HASH_ALIASES = {
     overview: "overview",
@@ -172,6 +190,8 @@
 
   root.HubPages = {
     PAGES: PAGES,
+    PAGE_ICONS: PAGE_ICONS,
+    iconMarkup: iconMarkup,
     COURSE_TAGS: COURSE_TAGS,
     hashForPage: hashForPage,
     pageFromHash: pageFromHash,

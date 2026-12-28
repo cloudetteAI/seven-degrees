@@ -313,21 +313,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228g",
-      "js/redirect.js?v=20261228g",
-      "js/firebase-init.js?v=20261228g",
-      "js/cyborg-avatar.js?v=20261228g",
-      "js/drawer-swipe.js?v=20261228g",
-      "js/hub-pages.js?v=20261228g",
-      "js/cert-catalog.js?v=20261228g",
-      "js/groups.js?v=20261228g",
-      "js/groups-ui.js?v=20261228g",
-      "app.js?v=20261228g"
+      "styles.css?v=20261228h",
+      "js/redirect.js?v=20261228h",
+      "js/firebase-init.js?v=20261228h",
+      "js/cyborg-avatar.js?v=20261228h",
+      "js/drawer-swipe.js?v=20261228h",
+      "js/hub-pages.js?v=20261228h",
+      "js/cert-catalog.js?v=20261228h",
+      "js/groups.js?v=20261228h",
+      "js/groups-ui.js?v=20261228h",
+      "app.js?v=20261228h"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228g/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228g/);
+    assert.match(privacy, /styles\.css\?v=20261228h/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228h/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -474,6 +474,59 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(css, /\.user-menu-dropdown/);
     assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
     assert.match(css, /@media \(max-width: 759px\) \{[\s\S]*\.platform-top[\s\S]*width: 100%/);
+  });
+
+  it("makes Home an explore page and Hub the selected study group", () => {
+    const html = read("index.html");
+    const css = read("styles.css");
+    const groupsUi = read("js/groups-ui.js");
+    const platform = read("js/platform.js");
+    const pages = read("js/hub-pages.js");
+    const app = read("app.js");
+    assert.match(html, /id="landing-title">AI Study Hub</);
+    assert.match(html, /Google Cloud Skills Boost/);
+    assert.match(html, /AWS Skill Builder/);
+    assert.match(html, /Microsoft Learn/);
+    assert.match(html, /Claude Academy/);
+    assert.match(html, /OpenAI Academy/);
+    assert.match(html, /Grok University/);
+    assert.match(html, /Hugging Face Learn/);
+    assert.match(html, /up to 90 days/);
+    assert.match(html, /id="expect-title">What to expect</);
+    assert.match(html, /data-expect-card="pace"/);
+    assert.match(html, /data-expect-card="study"/);
+    assert.match(html, /25- or 50-question Practice Pre-Test/);
+    assert.match(html, /capped at 20 members/);
+    assert.match(html, /id="home-open-groups"/);
+    assert.match(html, /id="home-groups-empty"/);
+    assert.match(html, /Join by invite code/);
+    assert.match(html, /Create a group/);
+    assert.doesNotMatch(html, /id="pace-panel-landing"/);
+    assert.doesNotMatch(html, /id="commit-panel-landing"/);
+    assert.doesNotMatch(html, /id="plan-grid"/);
+    assert.match(html, /id="hub-empty"/);
+    assert.match(html, /Explore groups on Home/);
+    assert.match(html, /id="hub-switch-group"/);
+    assert.match(html, /id="hub-context-name"/);
+    assert.match(html, /id="hub-alt-group"/);
+    assert.match(html, /<nav class="hub-nav hub-only" id="hub-nav"/);
+    assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*id="hub-nav"[\s\S]*<\/div>\s*<nav class="hub-nav/);
+    assert.match(css, /\.hub-nav \{[\s\S]*overflow-x: auto/);
+    assert.match(css, /\.hub-nav \.nav-btn \{[\s\S]*min-height: 44px/);
+    assert.match(css, /body\.is-hub \.hub-nav \{[\s\S]*position: sticky/);
+    assert.match(css, /\.hub-nav \.nav-btn\[aria-current="page"\]|app-nav \.nav-btn\[aria-current="page"\],\s*\.hub-nav \.nav-btn\[aria-current="page"\]/);
+    assert.match(groupsUi, /renderExploreHome/);
+    assert.match(groupsUi, /Sign in to join/);
+    assert.match(groupsUi, /hubHasAccess/);
+    assert.match(groupsUi, /preview-aws-circle/);
+    assert.match(groupsUi, /Cloud Architect Circle/);
+    assert.match(platform, /renderHubSpace/);
+    assert.match(platform, /state.view = "landing"/);
+    assert.match(pages, /iconMarkup/);
+    assert.match(app, /iconMarkup/);
+    assert.match(app, /headerHeight/);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(ids.length, new Set(ids).size);
   });
 
   it("uses charcoal and slate accents with readable contrast tokens", () => {

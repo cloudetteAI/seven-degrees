@@ -2567,7 +2567,6 @@
   function resolveView() {
     var hashed = hashView();
     if (hashed) return hashed;
-    if (state.session) return "groups";
     return "landing";
   }
 
@@ -2597,13 +2596,16 @@
     }
     document.title = landing
       ? "AI Study Hub"
-      : (manage ? "AI Study Hub · Group Management" : (groups || groupDetail ? "AI Study Hub · Study groups" : "AI Study Hub · Generative AI Leader Study Course"));
+      : (manage ? "AI Study Hub · Group Management" : (groups || groupDetail ? "AI Study Hub · Study groups" : "AI Study Hub · Hub"));
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
     renderProfileDialog();
     renderProgressSidebar();
     if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderChrome === "function") {
       root.StudyGroupsUi.renderChrome();
+    }
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderHubSpace === "function") {
+      root.StudyGroupsUi.renderHubSpace();
     }
   }
 
@@ -2715,7 +2717,7 @@
             clearSession();
           }
           work.finally(function () {
-            if (state.session && !hashView()) state.view = "groups";
+            if (state.session && !hashView()) state.view = "landing";
             if (root.StudyGroupsUi && typeof root.StudyGroupsUi.refresh === "function") {
               root.StudyGroupsUi.refresh();
             }
