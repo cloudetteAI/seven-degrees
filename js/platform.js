@@ -2595,8 +2595,8 @@
       skip.textContent = landing ? "Skip to welcome" : (manage ? "Skip to group management" : (groups || groupDetail ? "Skip to study groups" : "Skip to course content"));
     }
     document.title = landing
-      ? "AI Study Hub"
-      : (manage ? "AI Study Hub · Group Management" : (groups || groupDetail ? "AI Study Hub · Study groups" : "AI Study Hub · Hub"));
+      ? "AI Study Hub (Beta)"
+      : (manage ? "AI Study Hub (Beta) · Group Management" : (groups || groupDetail ? "AI Study Hub (Beta) · Study groups" : "AI Study Hub (Beta) · Hub"));
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
     renderProfileDialog();

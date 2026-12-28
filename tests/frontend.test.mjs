@@ -13,11 +13,13 @@ describe("AI Study Hub Firebase frontend", () => {
     const index = read("index.html");
     const privacy = read("privacy.html");
     const platform = read("js/platform.js");
-    assert.match(index, /<title>AI Study Hub<\/title>/);
-    assert.match(privacy, /<title>Privacy · AI Study Hub<\/title>/);
+    assert.match(index, /<title>AI Study Hub \(Beta\)<\/title>/);
+    assert.match(privacy, /<title>Privacy · AI Study Hub \(Beta\)<\/title>/);
+    assert.match(index, /property="og:title" content="AI Study Hub \(Beta\)"/);
+    assert.match(privacy, /property="og:title" content="Privacy · AI Study Hub \(Beta\)"/);
     assert.match(html, /AI Study Hub/);
     assert.match(html, /AI Study Group/);
-    assert.match(platform, /"AI Study Hub"/);
+    assert.match(platform, /"AI Study Hub \(Beta\)"/);
     assert.match(platform, /Join me in the AI Study Group/);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
@@ -313,21 +315,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228h",
-      "js/redirect.js?v=20261228h",
-      "js/firebase-init.js?v=20261228h",
-      "js/cyborg-avatar.js?v=20261228h",
-      "js/drawer-swipe.js?v=20261228h",
-      "js/hub-pages.js?v=20261228h",
-      "js/cert-catalog.js?v=20261228h",
-      "js/groups.js?v=20261228h",
-      "js/groups-ui.js?v=20261228h",
-      "app.js?v=20261228h"
+      "styles.css?v=20261228i",
+      "js/redirect.js?v=20261228i",
+      "js/firebase-init.js?v=20261228i",
+      "js/cyborg-avatar.js?v=20261228i",
+      "js/drawer-swipe.js?v=20261228i",
+      "js/hub-pages.js?v=20261228i",
+      "js/cert-catalog.js?v=20261228i",
+      "js/groups.js?v=20261228i",
+      "js/groups-ui.js?v=20261228i",
+      "app.js?v=20261228i"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228h/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228h/);
+    assert.match(privacy, /styles\.css\?v=20261228i/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228i/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -460,6 +462,16 @@ describe("AI Study Hub Firebase frontend", () => {
     const platform = read("js/platform.js");
     const privacy = read("privacy.html");
     assert.match(html, /<strong>AI Study Hub<\/strong>/);
+    assert.match(html, /class="beta-badge"[^>]*>Beta</);
+    assert.match(html, /aria-label="AI Study Hub, beta"/);
+    assert.match(privacy, /class="beta-badge"[^>]*>Beta</);
+    assert.match(privacy, /aria-label="AI Study Hub, beta"/);
+    assert.match(css, /\.beta-badge \{[\s\S]*background: #e0b03a/);
+    assert.match(css, /\.beta-badge \{[\s\S]*color: #1c2430/);
+    assert.match(css, /\.beta-badge \{[\s\S]*text-transform: uppercase/);
+    assert.match(css, /\.beta-badge \{[\s\S]*white-space: nowrap/);
+    assert.match(css, /\.brand-copy \{[\s\S]*flex-wrap: nowrap/);
+    assert.match(platform, /AI Study Hub \(Beta\)/);
     assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*study together[\s\S]*<section class="landing-view"/);
     assert.match(html, /study together/);
     assert.doesNotMatch(privacy, /<div class="platform-top">[\s\S]*study together[\s\S]*<main class="privacy-shell"/);

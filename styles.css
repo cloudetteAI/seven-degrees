@@ -1340,14 +1340,36 @@ button:focus-visible,
 }
 
 .brand-copy {
-  display: grid;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .brand-copy strong {
   font-family: var(--brand-font);
   font-size: 1.05rem;
   color: var(--header-text);
+  white-space: nowrap;
+}
+
+.beta-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 18px;
+  padding: 1px 7px 0;
+  border-radius: 999px;
+  background: #e0b03a;
+  color: #1c2430;
+  border: 1px solid #e0b03a;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -2373,8 +2395,18 @@ body.is-manage .group-detail-view {
     height: 28px;
   }
 
+  .brand-copy {
+    gap: 5px;
+  }
+
   .brand-copy strong {
     font-size: 0.98rem;
+  }
+
+  .beta-badge {
+    min-height: 16px;
+    padding: 1px 6px 0;
+    font-size: 0.58rem;
   }
 
   .platform-brand,
