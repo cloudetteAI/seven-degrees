@@ -24,7 +24,7 @@ Pushes to `main` can auto-deploy **Firebase Hosting only** through [`.github/wor
 Firestore rules stay a manual step so security rules never change silently:
 
 ```bash
-npx -y firebase-tools@latest deploy --only firestore --project ai-study-group-hub-17fe5
+npx -y firebase-tools@15.40.0 deploy --only firestore --project ai-study-group-hub-17fe5
 ```
 
 Manual Hosting deploy:

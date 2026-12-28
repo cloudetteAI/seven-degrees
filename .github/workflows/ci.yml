@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test
+      - name: Run syntax checks
+        run: npm run check
+
+  rules-tests:
+    name: rules-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm ci
+      - name: Run Firestore rules tests
+        run: npm run test:rules
+
+  secret-scan:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          version="8.30.1"
+          archive="gitleaks_${version}_linux_x64.tar.gz"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/${archive}" -o "/tmp/${archive}"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/${archive}" | sha256sum -c -
+          tar -xzf "/tmp/${archive}" -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+      - name: Scan tracked files for secrets
+        run: gitleaks detect --source . --config .gitleaks.toml --redact --verbose --exit-code 1
+
+  gmail-scan:
+    name: gmail-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Fail if a personal Gmail address is tracked
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          import subprocess
+          import sys
+
+          pattern = re.compile(r"[A-Za-z0-9._%+-]+@gmail\.com", re.I)
+          allow = re.compile(
+              r"^(?:example|test|placeholder|user|name|your(?:\.?email)?|someone|learner)@gmail\.com$",
+              re.I,
+          )
+          files = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+          leaks = []
+          for raw in files:
+              if not raw:
+                  continue
+              path = raw.decode("utf-8", "replace")
+              try:
+                  text = open(path, "r", encoding="utf-8", errors="ignore").read()
+              except (IsADirectoryError, FileNotFoundError, PermissionError):
+                  continue
+              for match in pattern.findall(text):
+                  local = match.split("@", 1)[0].lower()
+                  if allow.match(match) or "example" in local or "test" in local or "placeholder" in local:
+                      continue
+                  leaks.append(f"{path}: {match}")
+          if leaks:
+              print("Personal Gmail addresses are not allowed in tracked files:")
+              print("\n".join(leaks))
+              sys.exit(1)
+          print("No personal Gmail addresses found in tracked files.")
+          PY
+
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Audit high severity advisories
+        run: npm audit --audit-level=high
+
+  data-map-warning:
+    name: data-map-warning
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Warn when rules change without the data map
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+              base="$(git rev-parse HEAD~1)"
+            fi
+          fi
+          changed="$(git diff --name-only "$base" HEAD)"
+          echo "$changed"
+          if echo "$changed" | grep -qx "firestore.rules"; then
+            if ! echo "$changed" | grep -qx "docs/data-map.md"; then
+              echo "::warning::firestore.rules changed but docs/data-map.md did not. Update the data map in the same change."
+            fi
+          fi

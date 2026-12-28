@@ -5,7 +5,16 @@
   "description": "Multi-course AI Study Hub for the AI Study Group, with Google Cloud Generative AI Leader as Course 1",
   "scripts": {
     "test": "node --test infra/tests/*.test.mjs tests/*.test.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-ai-study-hub \"node --test tests/rules/*.test.mjs\"",
     "check": "node --check public/app.js && node --check public/js/platform.js && node --check public/js/firebase-init.js && node --check public/js/redirect.js && node --check public/js/pace.js && node --check public/js/pretest.js && node --check public/js/catalog.js && node --check public/js/cert-catalog.js && node --check public/js/groups.js && node --check public/js/groups-ui.js && node --check public/js/course-genai-leader.js && node --check public/js/cyborg-avatar.js && node --check public/js/drawer-swipe.js && node --check public/js/hub-pages.js && node --check public/js/main.js",
     "serve": "python3 -m http.server 8080 --directory public"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.5.1",
+    "firebase-tools": "15.40.0"
+  },
+  "overrides": {
+    "tar": "8.2.3"
   }
 }

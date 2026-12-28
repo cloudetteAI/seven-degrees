@@ -18,7 +18,10 @@ Open `http://localhost:8080`. Firebase config lives in [`public/config.json`](pu
 
 ```bash
 npm test
+npm run test:rules
 ```
+
+`npm test` stays the fast unit suite. `npm run test:rules` starts the Firestore emulator and checks real allow/deny rules. See [docs/governance.md](docs/governance.md) and [docs/data-map.md](docs/data-map.md).
 
 ## Deploy
 
