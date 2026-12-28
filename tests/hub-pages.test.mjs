@@ -25,23 +25,32 @@ describe("Hub page routing and Chat Room helpers", () => {
     assert.equal(pages.hashForPage("overview"), "overview");
     assert.equal(pages.hashForPage("help"), "chat-room");
     assert.equal(pages.hashForPage("courses"), "courses");
-    assert.equal(pages.hashForPage("pretest"), "pretest");
+    assert.equal(pages.hashForPage("study"), "study");
+    assert.equal(pages.hashForPage("pretest"), "study");
     assert.equal(pages.hashForPage("plan"), "plan");
     assert.equal(pages.hashForPage("cards"), "flashcards");
+    assert.equal(pages.hashForPage("study", "cards"), "flashcards");
     assert.equal(pages.hashForPage("quiz"), "quiz");
     assert.equal(pages.hashForPage("board"), "board");
     assert.equal(pages.pageFromHash("#chat-room"), "help");
-    assert.equal(pages.pageFromHash("#flashcards"), "cards");
+    assert.equal(pages.pageFromHash("#flashcards"), "study");
+    assert.equal(pages.pageFromHash("#pretest"), "study");
+    assert.equal(pages.pageFromHash("#study"), "study");
+    assert.equal(pages.studyTabFromHash("#flashcards"), "cards");
+    assert.equal(pages.studyTabFromHash("#pretest"), "pretest");
     assert.equal(pages.pageFromHash("#overview"), "overview");
     assert.equal(pages.pageFromHash("#course"), "overview");
     assert.equal(pages.pageFromHash("#help"), "help");
     assert.equal(pages.isLandingHash("#home"), true);
     assert.equal(pages.isHubHash("#chat-room"), true);
+    assert.equal(pages.isHubHash("#pretest"), true);
     assert.equal(pages.isIgnorableHash("#main"), true);
     assert.equal(
       pages.PAGES.map((page) => page.hash).join(","),
-      "overview,chat-room,courses,pretest,plan,flashcards,quiz,domains,board,links"
+      "overview,chat-room,courses,study,plan,quiz,domains,board,links"
     );
+    assert.equal(pages.PAGES.some((page) => page.label === "Study"), true);
+    assert.equal(pages.PAGES.some((page) => page.label === "Pre-Test" || page.label === "Flashcards"), false);
   });
 
   it("filters, searches, and sorts Chat Room posts", () => {

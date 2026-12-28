@@ -5,9 +5,8 @@
     { id: "overview", hash: "overview", label: "Overview" },
     { id: "help", hash: "chat-room", label: "Chat Room" },
     { id: "courses", hash: "courses", label: "Courses" },
-    { id: "pretest", hash: "pretest", label: "Pre-Test" },
+    { id: "study", hash: "study", label: "Study" },
     { id: "plan", hash: "plan", label: "Plan" },
-    { id: "cards", hash: "flashcards", label: "Flashcards" },
     { id: "quiz", hash: "quiz", label: "Quiz" },
     { id: "domains", hash: "domains", label: "Domains" },
     { id: "board", hash: "board", label: "Board" },
@@ -20,11 +19,12 @@
     chat: "help",
     help: "help",
     courses: "courses",
-    pretest: "pretest",
-    "pre-test": "pretest",
+    study: "study",
+    pretest: "study",
+    "pre-test": "study",
     plan: "plan",
-    flashcards: "cards",
-    cards: "cards",
+    flashcards: "study",
+    cards: "study",
     quiz: "quiz",
     domains: "domains",
     board: "board",
@@ -43,7 +43,15 @@
     return PAGES.filter(function (page) { return page.id === id; })[0] || null;
   }
 
-  function hashForPage(pageId) {
+  function studyTabFromHash(hash) {
+    var key = normalizeHash(hash);
+    if (key === "flashcards" || key === "cards" || key === "study-flashcards") return "cards";
+    return "pretest";
+  }
+
+  function hashForPage(pageId, studyTab) {
+    if (pageId === "cards" || (pageId === "study" && studyTab === "cards")) return "flashcards";
+    if (pageId === "pretest" || pageId === "study") return "study";
     var page = pageById(pageId);
     return page ? page.hash : "overview";
   }
@@ -167,6 +175,7 @@
     COURSE_TAGS: COURSE_TAGS,
     hashForPage: hashForPage,
     pageFromHash: pageFromHash,
+    studyTabFromHash: studyTabFromHash,
     isLandingHash: isLandingHash,
     isHubHash: isHubHash,
     isIgnorableHash: isIgnorableHash,
