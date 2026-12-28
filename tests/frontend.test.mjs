@@ -7,13 +7,23 @@ function read(path) {
   return readFileSync(new URL("../" + path, import.meta.url), "utf8");
 }
 
-describe("AI Study Group Firebase frontend", () => {
+describe("AI Study Hub Firebase frontend", () => {
   it("keeps required branding and omits private names", () => {
     const html = read("index.html") + read("privacy.html") + read("README.md");
+    const index = read("index.html");
+    const privacy = read("privacy.html");
+    const platform = read("js/platform.js");
+    assert.match(index, /<title>AI Study Hub<\/title>/);
+    assert.match(privacy, /<title>Privacy · AI Study Hub<\/title>/);
+    assert.match(html, /AI Study Hub/);
     assert.match(html, /AI Study Group/);
+    assert.match(platform, /"AI Study Hub"/);
+    assert.match(platform, /Join me in the AI Study Group/);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
     assert.match(html, /Women &amp; Wine|Women & Wine/);
+    assert.doesNotMatch(html + platform + read("js/pace.js"), /Study Queens|AI Study Queens/);
+    assert.doesNotMatch(index, /AI Study Group<\/title>|<h1 id="landing-title">AI Study Group<\/h1>|<strong>AI Study Group<\/strong>/);
     const blocked = ["Alex Rivera", "moderator@example.test", "to make honey " + "from air"];
     blocked.forEach((term) => {
       assert.equal(html.toLowerCase().includes(term.toLowerCase()), false);
@@ -295,18 +305,18 @@ describe("AI Study Group Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228a",
-      "js/redirect.js?v=20261228a",
-      "js/firebase-init.js?v=20261228a",
-      "js/cyborg-avatar.js?v=20261228a",
-      "js/drawer-swipe.js?v=20261228a",
-      "js/hub-pages.js?v=20261228a",
-      "app.js?v=20261228a"
+      "styles.css?v=20261228b",
+      "js/redirect.js?v=20261228b",
+      "js/firebase-init.js?v=20261228b",
+      "js/cyborg-avatar.js?v=20261228b",
+      "js/drawer-swipe.js?v=20261228b",
+      "js/hub-pages.js?v=20261228b",
+      "app.js?v=20261228b"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228a/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228a/);
+    assert.match(privacy, /styles\.css\?v=20261228b/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228b/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -369,5 +379,18 @@ describe("AI Study Group Firebase frontend", () => {
     assert.match(rules, /'courseTag'/);
     assert.match(rules, /validOptionalCourseTag\(\)/);
     assert.match(rules, /optional title, topic, week, courseTag, updatedAt/);
+  });
+
+  it("uses charcoal and slate accents with readable contrast tokens", () => {
+    const css = read("styles.css");
+    assert.match(css, /--ink: #1c2430/);
+    assert.match(css, /--navy: #1e293b/);
+    assert.match(css, /--header: #1c2430/);
+    assert.match(css, /--line: #c5ced8/);
+    assert.match(css, /\.platform-top \{[\s\S]*background: var\(--header\)/);
+    assert.match(css, /\.site-footer \{[\s\S]*background: var\(--header\)/);
+    assert.match(css, /\.btn-primary \{[\s\S]*#1c2430/);
+    assert.match(css, /\.card \{[\s\S]*border: 1px solid #94a3b8/);
+    assert.match(css, /\.chip\[aria-pressed="true"\] \{[\s\S]*background: var\(--navy\)/);
   });
 });
