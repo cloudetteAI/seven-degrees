@@ -313,21 +313,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228f",
-      "js/redirect.js?v=20261228f",
-      "js/firebase-init.js?v=20261228f",
-      "js/cyborg-avatar.js?v=20261228f",
-      "js/drawer-swipe.js?v=20261228f",
-      "js/hub-pages.js?v=20261228f",
-      "js/cert-catalog.js?v=20261228f",
-      "js/groups.js?v=20261228f",
-      "js/groups-ui.js?v=20261228f",
-      "app.js?v=20261228f"
+      "styles.css?v=20261228g",
+      "js/redirect.js?v=20261228g",
+      "js/firebase-init.js?v=20261228g",
+      "js/cyborg-avatar.js?v=20261228g",
+      "js/drawer-swipe.js?v=20261228g",
+      "js/hub-pages.js?v=20261228g",
+      "js/cert-catalog.js?v=20261228g",
+      "js/groups.js?v=20261228g",
+      "js/groups-ui.js?v=20261228g",
+      "app.js?v=20261228g"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228f/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228f/);
+    assert.match(privacy, /styles\.css\?v=20261228g/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228g/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -406,7 +406,9 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(html, /id="group-switcher-menu"/);
     assert.match(html, /Group #1 · Generative AI Leader/);
     assert.match(html, /id="app-nav"/);
-    assert.match(html, /data-app-nav="manage">Group Management</);
+    assert.match(html, /data-app-nav="manage"[^>]*>Manage</);
+    assert.match(html, /data-app-nav="manage"[^>]*aria-label="Group Management"|aria-label="Group Management"[^>]*data-app-nav="manage"/);
+    assert.doesNotMatch(html, /data-app-nav="manage">Group Management</);
     assert.match(html, /id="group-manage-view"/);
     assert.doesNotMatch(html, /id="app-nav"[^>]*hub-only/);
     assert.match(css, /\.app-nav/);
@@ -450,6 +452,28 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(app, /study-tab/);
     assert.match(platform, /showHub\("study"\)/);
     assert.match(html, /data-platform="start-pretest"/);
+  });
+
+  it("keeps a compact header with a user menu and short Manage tab", () => {
+    const html = read("index.html");
+    const css = read("styles.css");
+    const platform = read("js/platform.js");
+    const privacy = read("privacy.html");
+    assert.match(html, /<strong>AI Study Hub<\/strong>/);
+    assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*study together[\s\S]*<section class="landing-view"/);
+    assert.match(html, /study together/);
+    assert.doesNotMatch(privacy, /<div class="platform-top">[\s\S]*study together[\s\S]*<main class="privacy-shell"/);
+    assert.match(html, /class="group-switcher-icon"/);
+    assert.doesNotMatch(html, /group-switcher-kicker/);
+    assert.match(platform, /toggle-user-menu/);
+    assert.match(platform, /user-menu-dropdown/);
+    assert.match(platform, /text: headerAuth \? "Sign in" : "Sign in with Google"/);
+    assert.match(platform, /text: "Sign out"/);
+    assert.match(platform, /text: "Edit profile"/);
+    assert.match(css, /\.user-chip/);
+    assert.match(css, /\.user-menu-dropdown/);
+    assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+    assert.match(css, /@media \(max-width: 759px\) \{[\s\S]*\.platform-top[\s\S]*width: 100%/);
   });
 
   it("uses charcoal and slate accents with readable contrast tokens", () => {
