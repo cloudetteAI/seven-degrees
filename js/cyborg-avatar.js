@@ -4,6 +4,7 @@
   var SIZE = 256;
   var MAX_DATA_URL_CHARS = 60000;
   var MAX_RULE_CHARS = 70000;
+  var MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
   var PRESET_RE = /^[a-z]{2,24}$/;
   var PHOTO_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/;
   var STYLES = [
@@ -307,6 +308,10 @@
         reject(new Error("Choose an image file."));
         return;
       }
+      if (typeof file.size === "number" && file.size > MAX_UPLOAD_BYTES) {
+        reject(new Error("Choose a photo smaller than 5 MB."));
+        return;
+      }
       var reader = new FileReader();
       reader.onerror = function () { reject(new Error("Could not read that photo.")); };
       reader.onload = function () {
@@ -323,6 +328,7 @@
     SIZE: SIZE,
     MAX_DATA_URL_CHARS: MAX_DATA_URL_CHARS,
     MAX_RULE_CHARS: MAX_RULE_CHARS,
+    MAX_UPLOAD_BYTES: MAX_UPLOAD_BYTES,
     STYLES: STYLES,
     isPresetAvatar: isPresetAvatar,
     isCompactPhotoAvatar: isCompactPhotoAvatar,

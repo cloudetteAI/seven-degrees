@@ -14,9 +14,13 @@ describe("AI Study Group Firebase frontend", () => {
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /Study Group Practice Pre-Test/);
     assert.match(html, /Women &amp; Wine|Women & Wine/);
-    const blocked = ["Chri" + "stie", "Clou" + "dette", "Aera" + "meli", "to make honey " + "from air"];
+    const blocked = ["Alex Rivera", "moderator@example.test", "to make honey " + "from air"];
     blocked.forEach((term) => {
       assert.equal(html.toLowerCase().includes(term.toLowerCase()), false);
+    });
+    const publicEmails = html.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [];
+    publicEmails.forEach((email) => {
+      assert.match(email, /@(?:example\.com|example\.test)$/i, email);
     });
   });
 
@@ -45,7 +49,16 @@ describe("AI Study Group Firebase frontend", () => {
     assert.match(rules, /!\('email' in request\.resource\.data\)/);
     assert.match(rules, /allow read, write: if false;/);
     assert.match(rules, /function isModerator\(\)/);
+    assert.match(rules, /function verifiedEmail\(\)/);
     assert.match(rules, /request\.auth\.token\.email_verified == true/);
+    assert.match(rules, /request\.auth\.token\.moderator == true/);
+    assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/moderators\/\$\(request\.auth\.uid\)\)/);
+    assert.match(rules, /match \/moderators\/\{uid\}/);
+    assert.match(rules, /allow get: if signedIn\(\) && request\.auth\.uid == uid;/);
+    assert.match(rules, /allow list, write: if false;/);
+    assert.doesNotMatch(rules, /request\.auth\.token\.email == '/);
+    assert.doesNotMatch(rules, /@[a-z0-9.-]+\.[a-z]{2,}/i);
+    assert.doesNotMatch(rules, /match \/users\/\{userId\}\/\{document=\*\*\}/);
     assert.match(rules, /match \/likes\/\{likeId\}/);
     assert.match(rules, /likeId == request\.auth\.uid/);
     assert.match(rules, /validCourseTag/);
@@ -60,7 +73,6 @@ describe("AI Study Group Firebase frontend", () => {
     assert.match(rules, /value in \['2-week', '4-week'\]/);
     assert.match(rules, /validOptionalPace\(\)/);
     assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt'\]\)/);
-    assert.match(rules, /icie\.aerameli@gmail\.com/);
   });
 
   it("keeps the moderator email out of public HTML, CSS, and JS", () => {
@@ -82,20 +94,29 @@ describe("AI Study Group Firebase frontend", () => {
       "README.md"
     ].map(read).join("\n");
     const blocked = [
-      "icie.aerameli" + "@gmail.com",
-      "Chri" + "stie",
-      "Clou" + "dette",
-      "Aera" + "meli",
+      "moderator@example.test",
+      "Alex Rivera",
       "to make honey " + "from air"
     ];
-    const scanned = publicFiles.toLowerCase().replaceAll("cloudetteai.github.io", "");
+    const scanned = publicFiles.toLowerCase();
     blocked.forEach((term) => {
       assert.equal(scanned.includes(term.toLowerCase()), false, term);
     });
+    const leakedEmails = publicFiles.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || [];
+    leakedEmails.forEach((email) => {
+      assert.match(email, /@(?:example\.com|example\.test)$/i, email);
+    });
     const platform = read("js/platform.js");
-    assert.match(platform, /crypto\.subtle\.digest\("SHA-256"/);
-    assert.match(platform, /e9b81c2740219325f6baa6275d6e006da74e3e92408c03c812df5b15fb9d3303/);
+    const rules = read("firestore.rules");
+    const tests = read("tests/frontend.test.mjs") + read("tests/commit.test.mjs");
+    assert.doesNotMatch(platform, /MODERATOR_EMAIL_HASH/);
+    assert.doesNotMatch(platform, /hashEmail/);
+    assert.match(platform, /getIdTokenResult/);
+    assert.match(platform, /claims\.moderator === true/);
+    assert.match(platform, /"moderators"/);
     assert.match(platform, /emailVerified/);
+    assert.match(rules, /request\.auth\.token\.moderator == true/);
+    assert.equal(tests.toLowerCase().includes("@" + "gmail.com"), false);
   });
 
   it("adds a courses table, tagged comments, and a personal progress sidebar", () => {
@@ -177,7 +198,11 @@ describe("AI Study Group Firebase frontend", () => {
     assert.ok(csp);
     assert.match(csp.value, /img-src 'self' data: https:/);
     assert.match(csp.value, /media-src 'self'/);
+    assert.match(csp.value, /frame-ancestors 'none'/);
     assert.doesNotMatch(csp.value, /unsafe-inline|unsafe-eval|\*/);
+    const frame = hosting.hosting.headers[0].headers.find((header) => header.key === "X-Frame-Options");
+    assert.ok(frame);
+    assert.equal(frame.value, "DENY");
   });
 
   it("features the honey cyborg intro video and cyborg photo avatar studio", () => {
@@ -242,6 +267,7 @@ describe("AI Study Group Firebase frontend", () => {
     assert.match(platform, /data-privacy-copy/);
     assert.doesNotMatch(platform, /opaque account id/);
     assert.match(privacy, /A private account ID from Google Sign-In/);
+    assert.match(privacy, /Firebase Authentication stores the Google account email used to sign you in/);
     assert.match(app, /label: "Chat Room"/);
   });
 
@@ -269,18 +295,18 @@ describe("AI Study Group Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261226c",
-      "js/redirect.js?v=20261226c",
-      "js/firebase-init.js?v=20261226c",
-      "js/cyborg-avatar.js?v=20261226c",
-      "js/drawer-swipe.js?v=20261226c",
-      "js/hub-pages.js?v=20261226c",
-      "app.js?v=20261226c"
+      "styles.css?v=20261228a",
+      "js/redirect.js?v=20261228a",
+      "js/firebase-init.js?v=20261228a",
+      "js/cyborg-avatar.js?v=20261228a",
+      "js/drawer-swipe.js?v=20261228a",
+      "js/hub-pages.js?v=20261228a",
+      "app.js?v=20261228a"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261226c/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261226c/);
+    assert.match(privacy, /styles\.css\?v=20261228a/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228a/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );

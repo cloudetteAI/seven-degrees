@@ -23,7 +23,6 @@
   var SIGNED_OUT_FEED_PROMPT = "Sign in with Google to check in and comment";
   var SIGNED_OUT_HELP_PROMPT = "Sign in with Google to use the Chat Room";
   var SIGNED_OUT_BOARD_PROMPT = "Sign in with Google to see the group progress board";
-  var MODERATOR_EMAIL_HASH = "e9b81c2740219325f6baa6275d6e006da74e3e92408c03c812df5b15fb9d3303";
   var COURSE_TAGS = [
     { id: "general", label: "General" },
     { id: "course-1", label: "Course 1" },
@@ -453,25 +452,21 @@
     }
   }
 
-  function bytesToHex(buffer) {
-    return Array.prototype.map.call(new Uint8Array(buffer), function (byte) {
-      return byte.toString(16).padStart(2, "0");
-    }).join("");
-  }
-
-  async function hashEmail(email) {
-    var normalized = String(email || "").trim().toLowerCase();
-    if (!normalized || !root.crypto || !root.crypto.subtle) return "";
-    var digest = await root.crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
-    return bytesToHex(digest);
-  }
-
   async function refreshModeratorFlag(user) {
     state.isModerator = false;
-    if (!user || user.emailVerified !== true || !user.email) return;
+    if (!user || user.emailVerified !== true) return;
     try {
-      var hex = await hashEmail(user.email);
-      state.isModerator = hex === MODERATOR_EMAIL_HASH;
+      if (typeof user.getIdTokenResult === "function") {
+        var token = await user.getIdTokenResult();
+        if (token && token.claims && token.claims.moderator === true) {
+          state.isModerator = true;
+          return;
+        }
+      }
+      var fb = firebase();
+      if (!fb || !user.uid) return;
+      var snap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "moderators", user.uid));
+      state.isModerator = Boolean(snap && typeof snap.exists === "function" ? snap.exists() : snap && snap.exists);
     } catch (err) {
       state.isModerator = false;
     }
@@ -1223,10 +1218,20 @@
     if (!fb || !state.firebaseReady) {
       throw new Error("unavailable");
     }
+    if (!state.session || !state.session.uid) {
+      throw new Error("sign-in required");
+    }
+    if (state.session.emailVerified !== true || !state.session.email) {
+      throw new Error("verified email required");
+    }
     var email = String((details && details.email) || "").trim().toLowerCase();
+    var sessionMail = String(state.session.email || "").trim().toLowerCase();
     var pace = sanitizePace(details && details.pace) || currentPaceId();
     if (!email || email.length < 5 || email.length > 160 || !looksLikeEmail(email)) {
       throw new Error("invalid email");
+    }
+    if (email !== sessionMail) {
+      throw new Error("email mismatch");
     }
     var payload = {
       email: email,
@@ -1234,10 +1239,10 @@
       courseId: "genai-leader",
       active: true,
       welcomeEmailSent: false,
+      uid: state.session.uid,
       createdAt: fb.firestoreMod.serverTimestamp(),
       updatedAt: fb.firestoreMod.serverTimestamp()
     };
-    if (state.session && state.session.uid) payload.uid = state.session.uid;
     var nickname = sessionNickname();
     if (nickname) payload.nickname = nickname;
     await fb.firestoreMod.addDoc(
@@ -1352,8 +1357,8 @@
           state.cyborgStudio.style = "honey";
           setProfileFeedback("");
           renderCyborgStudio();
-        }).catch(function () {
-          setProfileFeedback("Could not use that photo. Try another image.");
+        }).catch(function (err) {
+          setProfileFeedback((err && err.message) || "Could not use that photo. Try another image.");
         });
       });
     }
@@ -1804,7 +1809,7 @@
     var toolbarHint = document.getElementById("toolbar-signin-hint");
     if (signinCopy) {
       signinCopy.textContent = live
-        ? "Sign in with Google to save progress across devices. Your Google email stays private unless you choose study-plan emails."
+        ? "Sign in with Google to save progress across devices. Your Google email stays private unless you save a study plan."
         : "Browse the study hub, take the Study Group Practice Pre-Test, and invite a friend without an account.";
     }
     setPrivacyCopy(
@@ -2659,6 +2664,7 @@
     isPreview: function () { return !state.firebaseReady; },
     isSignedIn: function () { return Boolean(state.session); },
     sessionEmail: sessionEmail,
+    requestSignIn: startGoogleSignIn,
     saveCommitment: saveCommitment,
     isHubVisible: function () { return state.view === "hub"; },
     onViewChange: function (view) {

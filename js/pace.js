@@ -282,7 +282,7 @@
       if (status === "done") {
         var copy = card.querySelector("[data-commit-done-copy]");
         if (copy) {
-          copy.textContent = "You're on the " + pace.label + ". Your study plan and weekly reminders are queued for " + (state.email || "your email") + ".";
+          copy.textContent = "You're on the " + pace.label + ". Your study plan is saved for " + (state.email || "your email") + ". Open the email button if you want to send it from your mail app.";
         }
         var mail = card.querySelector("[data-commit-mailto]");
         if (mail) mail.setAttribute("href", mailtoHref(state.email || "", pace, state.quote));
@@ -318,14 +318,27 @@
   }
 
   async function submitCommit(rootNode) {
+    var platform = root.StudyPlatform;
+    if (!platform || typeof platform.isSignedIn !== "function" || !platform.isSignedIn()) {
+      setCommitFeedback("Sign in with Google to save your study plan.");
+      if (platform && typeof platform.requestSignIn === "function") {
+        try { await platform.requestSignIn(); } catch (err) {}
+      }
+      return;
+    }
     var email = commitEmailValue(rootNode);
+    var sessionEmail = typeof platform.sessionEmail === "function" ? normalizeEmail(platform.sessionEmail()) : "";
     if (!email || !looksLikeEmail(email) || email.length < 5 || email.length > 160) {
-      setCommitFeedback("Enter a valid email so we can send your study plan.");
+      setCommitFeedback("Enter the verified email from your Google sign-in.");
+      return;
+    }
+    if (sessionEmail && email !== sessionEmail) {
+      setCommitFeedback("Use the verified email from your Google sign-in.");
       return;
     }
     var pace = currentPace();
     var quote = randomCoachQuote();
-    setCommitFeedback("Saving your commitment…");
+    setCommitFeedback("Saving your study plan…");
     try {
       await waitForFirebase();
       if (!root.StudyPlatform || typeof root.StudyPlatform.saveCommitment !== "function") {
@@ -336,7 +349,14 @@
       renderCommitCards();
       setCommitFeedback("");
     } catch (err) {
-      setCommitFeedback("Could not save your commitment. Try again in a moment.");
+      var message = err && err.message;
+      if (message === "sign-in required") {
+        setCommitFeedback("Sign in with Google to save your study plan.");
+      } else if (message === "email mismatch" || message === "verified email required") {
+        setCommitFeedback("Use the verified email from your Google sign-in.");
+      } else {
+        setCommitFeedback("Could not save your study plan. Try again in a moment.");
+      }
     }
   }
 

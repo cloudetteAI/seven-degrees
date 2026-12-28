@@ -7,18 +7,18 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>AI Study Group</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261226c">
-  <script src="js/redirect.js?v=20261226c"></script>
-  <script type="module" src="js/firebase-init.js?v=20261226c"></script>
-  <script src="js/catalog.js?v=20261226c" defer></script>
-  <script src="js/course-genai-leader.js?v=20261226c" defer></script>
-  <script src="js/pace.js?v=20261226c" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261226c" defer></script>
-  <script src="js/drawer-swipe.js?v=20261226c" defer></script>
-  <script src="js/hub-pages.js?v=20261226c" defer></script>
-  <script src="app.js?v=20261226c" defer></script>
-  <script src="js/platform.js?v=20261226c" defer></script>
-  <script src="js/main.js?v=20261226c" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261228a">
+  <script src="js/redirect.js?v=20261228a"></script>
+  <script type="module" src="js/firebase-init.js?v=20261228a"></script>
+  <script src="js/catalog.js?v=20261228a" defer></script>
+  <script src="js/course-genai-leader.js?v=20261228a" defer></script>
+  <script src="js/pace.js?v=20261228a" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261228a" defer></script>
+  <script src="js/drawer-swipe.js?v=20261228a" defer></script>
+  <script src="js/hub-pages.js?v=20261228a" defer></script>
+  <script src="app.js?v=20261228a" defer></script>
+  <script src="js/platform.js?v=20261228a" defer></script>
+  <script src="js/main.js?v=20261228a" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
@@ -79,7 +79,7 @@
     <section class="card commit-card" id="commit-panel-landing" data-commit-root aria-labelledby="commit-title-landing">
       <div data-commit-prompt>
         <h2 id="commit-title-landing">Do you want to commit?</h2>
-        <p class="section-copy">Get your study plan by email, plus a weekly reminder to keep going.</p>
+        <p class="section-copy">Save your study plan and pace. You can open your mail app afterward if you want a copy.</p>
         <div class="commit-actions">
           <button type="button" class="btn btn-primary" data-commit-action="yes">Yes, I'm in</button>
           <button type="button" class="btn btn-ghost" data-commit-action="not-yet">Not yet</button>
@@ -94,13 +94,13 @@
         </div>
         <label for="commit-email-landing">Your email</label>
         <input class="search-field commit-email" id="commit-email-landing" type="email" maxlength="160" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
-        <p class="privacy-note">We'll email your study plan and a weekly reminder. Opt out anytime.</p>
-        <button type="submit" class="btn btn-primary">Commit &amp; email my study plan</button>
+        <p class="privacy-note">Sign in with Google to save this plan. You can open your mail app afterward if you want a copy.</p>
+        <button type="submit" class="btn btn-primary">Save my study plan</button>
         <p class="invite-feedback" data-commit-feedback role="status" aria-live="polite"></p>
       </form>
       <div data-commit-done hidden>
         <h2>You're committed!</h2>
-        <p class="section-copy" data-commit-done-copy>Your study plan and weekly reminders are queued for your email.</p>
+        <p class="section-copy" data-commit-done-copy>Your study plan is saved. Open the email button if you want to send it from your mail app.</p>
         <div class="commit-actions">
           <a class="btn btn-primary" data-commit-mailto href="mailto:">Open study plan email</a>
           <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
@@ -169,7 +169,7 @@
 
       <section class="card landing-card" aria-labelledby="signin-title">
         <h2 id="signin-title">Sign in</h2>
-        <p class="section-copy" id="signin-copy">Sign in with Google to save progress across devices. Your Google email stays private unless you choose study-plan emails.</p>
+        <p class="section-copy" id="signin-copy">Sign in with Google to save progress across devices. Your Google email stays private unless you save a study plan.</p>
         <div class="auth-actions landing-auth" id="auth-actions-landing"></div>
         <p class="platform-status" id="landing-status" role="status"></p>
         <p class="privacy-note" id="signin-privacy-note"><span data-privacy-copy>You can browse without an account. Sign in to save progress, check in, and use the Chat Room.</span> <a href="privacy.html">Privacy details</a></p>
@@ -230,7 +230,7 @@
           <section class="card commit-card" id="commit-panel-hub" data-commit-root aria-labelledby="commit-title-hub">
             <div data-commit-prompt>
               <h2 id="commit-title-hub">Do you want to commit?</h2>
-              <p class="section-copy">Get your study plan by email, plus a weekly reminder to keep going.</p>
+              <p class="section-copy">Save your study plan and pace. You can open your mail app afterward if you want a copy.</p>
               <div class="commit-actions">
                 <button type="button" class="btn btn-primary" data-commit-action="yes">Yes, I'm in</button>
                 <button type="button" class="btn btn-ghost" data-commit-action="not-yet">Not yet</button>
@@ -245,13 +245,13 @@
               </div>
               <label for="commit-email-hub">Your email</label>
               <input class="search-field commit-email" id="commit-email-hub" type="email" maxlength="160" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
-              <p class="privacy-note">We'll email your study plan and a weekly reminder. Opt out anytime.</p>
-              <button type="submit" class="btn btn-primary">Commit &amp; email my study plan</button>
+              <p class="privacy-note">Sign in with Google to save this plan. You can open your mail app afterward if you want a copy.</p>
+              <button type="submit" class="btn btn-primary">Save my study plan</button>
               <p class="invite-feedback" data-commit-feedback role="status" aria-live="polite"></p>
             </form>
             <div data-commit-done hidden>
               <h2>You're committed!</h2>
-              <p class="section-copy" data-commit-done-copy>Your study plan and weekly reminders are queued for your email.</p>
+              <p class="section-copy" data-commit-done-copy>Your study plan is saved. Open the email button if you want to send it from your mail app.</p>
               <div class="commit-actions">
                 <a class="btn btn-primary" data-commit-mailto href="mailto:">Open study plan email</a>
                 <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
