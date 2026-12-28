@@ -1,0 +1,22 @@
+name: iOS Core Tests
+
+on:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-core-tests.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-core-tests.yml"
+
+jobs:
+  swift-test:
+    runs-on: ubuntu-latest
+    container:
+      image: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run AIStudyHubCore tests
+        working-directory: ios/Packages/AIStudyHubCore
+        run: swift test
