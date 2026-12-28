@@ -1402,7 +1402,7 @@ button:focus-visible,
   border-radius: 999px;
   background: #e0b03a;
   color: #1c2430;
-  border: 1px solid #e0b03a;
+  border: 1.5px solid #1c2430;
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -2516,7 +2516,7 @@ body.is-manage .group-detail-view {
   }
 
   .brand-copy strong {
-    font-size: 0.78rem;
+    font-size: 0.84rem;
     letter-spacing: -0.035em;
   }
 

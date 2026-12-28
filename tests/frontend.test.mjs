@@ -475,6 +475,7 @@ describe("The Hive Firebase frontend", () => {
     assert.match(privacy, /aria-label="The Hive: AI Study Groups, beta"/);
     assert.match(css, /\.beta-badge \{[\s\S]*background: #e0b03a/);
     assert.match(css, /\.beta-badge \{[\s\S]*color: #1c2430/);
+    assert.match(css, /\.beta-badge \{[\s\S]*border: 1.5px solid #1c2430/);
     assert.match(css, /\.beta-badge \{[\s\S]*text-transform: uppercase/);
     assert.match(css, /\.beta-badge \{[\s\S]*white-space: nowrap/);
     assert.match(css, /\.brand-copy \{[\s\S]*flex-wrap: nowrap/);
