@@ -12,22 +12,22 @@
   <meta property="og:description" content="Study Google Cloud Generative AI Leader together with the AI Study Group.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261228c">
-  <script src="js/redirect.js?v=20261228c"></script>
-  <script type="module" src="js/firebase-init.js?v=20261228c"></script>
-  <script src="js/catalog.js?v=20261228c" defer></script>
-  <script src="js/cert-catalog.js?v=20261228c" defer></script>
-  <script src="js/course-genai-leader.js?v=20261228c" defer></script>
-  <script src="js/pace.js?v=20261228c" defer></script>
-  <script src="js/pretest.js?v=20261228c" defer></script>
-  <script src="js/groups.js?v=20261228c" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261228c" defer></script>
-  <script src="js/drawer-swipe.js?v=20261228c" defer></script>
-  <script src="js/hub-pages.js?v=20261228c" defer></script>
-  <script src="app.js?v=20261228c" defer></script>
-  <script src="js/platform.js?v=20261228c" defer></script>
-  <script src="js/groups-ui.js?v=20261228c" defer></script>
-  <script src="js/main.js?v=20261228c" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261228e">
+  <script src="js/redirect.js?v=20261228e"></script>
+  <script type="module" src="js/firebase-init.js?v=20261228e"></script>
+  <script src="js/catalog.js?v=20261228e" defer></script>
+  <script src="js/cert-catalog.js?v=20261228e" defer></script>
+  <script src="js/course-genai-leader.js?v=20261228e" defer></script>
+  <script src="js/pace.js?v=20261228e" defer></script>
+  <script src="js/pretest.js?v=20261228e" defer></script>
+  <script src="js/groups.js?v=20261228e" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261228e" defer></script>
+  <script src="js/drawer-swipe.js?v=20261228e" defer></script>
+  <script src="js/hub-pages.js?v=20261228e" defer></script>
+  <script src="app.js?v=20261228e" defer></script>
+  <script src="js/platform.js?v=20261228e" defer></script>
+  <script src="js/groups-ui.js?v=20261228e" defer></script>
+  <script src="js/main.js?v=20261228e" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
@@ -46,12 +46,24 @@
         <em>study together</em>
       </span>
     </button>
+    <div class="group-switcher" id="group-switcher">
+      <button type="button" class="group-switcher-toggle" id="group-switcher-toggle" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-expanded="false" aria-controls="group-switcher-menu">
+        <span class="group-switcher-kicker">Study group</span>
+        <span class="group-switcher-label" id="group-switcher-label">Group #1 · Generative AI Leader</span>
+      </button>
+      <div class="group-switcher-menu" id="group-switcher-menu" hidden role="listbox" aria-label="Your study groups"></div>
+    </div>
     <div class="course-switcher hub-only" id="course-switcher" aria-label="Course catalog"></div>
     <div class="auth-actions" id="auth-actions"></div>
-    <button type="button" class="btn btn-ghost groups-toggle" data-platform="show-groups">Groups</button>
     <button type="button" class="btn btn-ghost progress-toggle hub-only" data-platform="toggle-progress">My progress</button>
     <button type="button" class="btn btn-ghost invite-toggle hub-only" data-platform="open-invite">Forward invite</button>
     <button type="button" class="btn btn-primary toolbar-toggle hub-only" data-platform="toggle-toolbar">This week</button>
+    <nav class="app-nav" id="app-nav" aria-label="Main">
+      <button type="button" class="nav-btn" data-platform="show-landing" data-app-nav="home">Home</button>
+      <button type="button" class="nav-btn" data-platform="open-active-hub" data-app-nav="hub">Hub</button>
+      <button type="button" class="nav-btn" data-platform="show-groups" data-app-nav="groups">Groups</button>
+      <button type="button" class="nav-btn" data-platform="show-manage" data-app-nav="manage">Group Management</button>
+    </nav>
     <nav class="hub-nav hub-only" id="hub-nav" aria-label="Course sections"></nav>
   </div>
 
@@ -200,6 +212,8 @@
   </section>
 
   <section class="group-detail-view" id="group-detail-view" hidden></section>
+
+  <section class="group-manage-view" id="group-manage-view" hidden aria-labelledby="group-manage-title"></section>
 
   <div class="layout-shell hub-only" id="hub-shell">
     <div class="app-shell">

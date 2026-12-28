@@ -33,7 +33,7 @@
   --tap: 48px;
   --nav-h: 72px;
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --sticky-header-h: 132px;
+  --sticky-header-h: 188px;
   --font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --brand-font: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
   --honeycomb: url("honeycomb.svg");
@@ -1103,6 +1103,7 @@ button:focus-visible,
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
 }
 
+.app-nav,
 .hub-nav {
   display: flex;
   flex-wrap: nowrap;
@@ -1115,22 +1116,124 @@ button:focus-visible,
   padding: 2px 0 4px;
 }
 
+.app-nav .nav-btn,
 .hub-nav .nav-btn {
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
   white-space: nowrap;
   background: var(--header-elev);
-  border: 1px solid var(--header-line);
-  color: var(--header-text);
-  font-size: 0.84rem;
+  border: 1px solid #d6deea;
+  color: #f8fafc;
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
+.app-nav .nav-btn[aria-current="page"],
 .hub-nav .nav-btn[aria-current="page"] {
   background: #e0b03a;
   color: #1c2430;
   border-color: #e0b03a;
 }
+
+.group-switcher {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: min(100%, 220px);
+  max-width: 360px;
+}
+
+.group-switcher-toggle {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 36px 6px 12px;
+  border: 1px solid #d6deea;
+  border-radius: 14px;
+  background: var(--header-elev);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+
+.group-switcher-toggle::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #f8fafc;
+  border-bottom: 2px solid #f8fafc;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.group-switcher-kicker {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+}
+
+.group-switcher-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.group-switcher-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: grid;
+  gap: 4px;
+  max-height: min(60vh, 320px);
+  overflow: auto;
+  padding: 8px;
+  background: #111827;
+  border: 1px solid #d6deea;
+  border-radius: 16px;
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.4);
+}
+
+.group-switcher-menu[hidden] {
+  display: none;
+}
+
+.group-switcher-option {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #3d4b61;
+  border-radius: 12px;
+  background: #273244;
+  color: #f8fafc;
+  text-align: left;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.group-switcher-option.is-selected {
+  background: #e0b03a;
+  color: #1c2430;
+  border-color: #e0b03a;
+}
+
+.group-switcher-browse {
+  border-style: dashed;
+}
+
 
 .platform-brand,
 .brand-home {
@@ -1178,8 +1281,17 @@ button:focus-visible,
   font-size: 0.82rem;
 }
 
-body.is-landing .platform-top {
-  flex-wrap: nowrap;
+body.is-landing .platform-top,
+body.is-groups .platform-top,
+body.is-group-detail .platform-top,
+body.is-manage .platform-top,
+body.is-hub .platform-top {
+  flex-wrap: wrap;
+}
+
+body.is-hub .group-switcher {
+  flex: 1 1 100%;
+  max-width: none;
 }
 
 #auth-actions {
@@ -1851,40 +1963,67 @@ body.is-landing .toolbar-backdrop,
 body.is-landing .progress-sidebar,
 body.is-landing .progress-backdrop,
 body.is-groups .hub-only,
-body.is-group-detail .hub-only {
+body.is-group-detail .hub-only,
+body.is-manage .hub-only {
   display: none !important;
 }
 
 body.is-hub .landing-view,
 body.is-groups .landing-view,
-body.is-group-detail .landing-view {
+body.is-group-detail .landing-view,
+body.is-manage .landing-view {
   display: none !important;
 }
 
 body.is-landing .groups-view,
 body.is-landing .group-detail-view,
+body.is-landing .group-manage-view,
 body.is-hub .groups-view,
 body.is-hub .group-detail-view,
+body.is-hub .group-manage-view,
 body.is-groups .layout-shell,
 body.is-groups .study-toolbar,
 body.is-groups .toolbar-backdrop,
 body.is-groups .progress-sidebar,
 body.is-groups .progress-backdrop,
 body.is-groups .group-detail-view,
+body.is-groups .group-manage-view,
 body.is-group-detail .layout-shell,
 body.is-group-detail .study-toolbar,
 body.is-group-detail .toolbar-backdrop,
 body.is-group-detail .progress-sidebar,
 body.is-group-detail .progress-backdrop,
-body.is-group-detail .groups-view {
+body.is-group-detail .groups-view,
+body.is-group-detail .group-manage-view,
+body.is-manage .layout-shell,
+body.is-manage .study-toolbar,
+body.is-manage .toolbar-backdrop,
+body.is-manage .progress-sidebar,
+body.is-manage .progress-backdrop,
+body.is-manage .groups-view,
+body.is-manage .group-detail-view {
   display: none !important;
 }
 
 .groups-view,
-.group-detail-view {
+.group-detail-view,
+.group-manage-view {
   width: min(1120px, calc(100% - 24px));
   margin: 0 auto;
   padding: 16px 0 24px;
+}
+
+.group-manage-view h1,
+.group-detail-view h1 {
+  margin: 0 0 8px;
+  font-family: var(--brand-font);
+  font-size: clamp(1.7rem, 6vw, 2.4rem);
+  line-height: 1.15;
+}
+
+.group-manage-view .card,
+.group-detail-view .card {
+  margin-top: 12px;
 }
 
 .groups-hero {
@@ -2057,22 +2196,45 @@ body.is-group-detail .groups-view {
     font-size: 0.74rem;
   }
 
-  body.is-landing .platform-top {
-    display: flex;
-    flex-wrap: nowrap;
+  .platform-top,
+  body.is-landing .platform-top,
+  body.is-hub .platform-top,
+  body.is-groups .platform-top,
+  body.is-group-detail .platform-top,
+  body.is-manage .platform-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
     gap: 8px;
+    padding: 8px 10px 10px;
   }
 
-  body.is-landing .platform-brand {
-    flex: 1 1 auto;
+  .platform-brand,
+  body.is-landing .platform-brand,
+  body.is-hub .platform-brand {
+    grid-column: 1;
+    grid-row: 1;
     min-width: 0;
   }
 
-  body.is-landing #auth-actions {
-    flex: 0 0 auto;
+  .toolbar-toggle,
+  body.is-hub .toolbar-toggle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .group-switcher {
+    grid-column: 1 / -1;
+    max-width: none;
+    min-width: 0;
+  }
+
+  #auth-actions,
+  body.is-landing #auth-actions,
+  body.is-hub #auth-actions {
+    grid-column: 1 / -1;
     margin-left: 0;
+    justify-content: flex-start;
   }
 
   body.is-landing #auth-actions .btn-google {
@@ -2081,65 +2243,26 @@ body.is-group-detail .groups-view {
     white-space: nowrap;
   }
 
-  body.is-landing .platform-top:has(.profile-chip) {
-    flex-wrap: wrap;
-  }
-
-  body.is-landing #auth-actions:has(.profile-chip) {
-    flex: 1 1 100%;
-    justify-content: flex-start;
-  }
-
-  body.is-landing #auth-actions .btn {
-    flex: 0 0 auto;
-  }
-
-  body.is-hub .platform-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 0 8px;
-  }
-
-  body.is-hub .platform-brand {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  body.is-hub .toolbar-toggle {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
+  .app-nav,
+  .hub-nav,
   body.is-hub .hub-nav {
     grid-column: 1 / -1;
-    grid-row: 2;
+  }
+
+  .app-nav {
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   body.is-hub .course-switcher {
     display: none;
   }
 
-  body.is-hub .invite-toggle {
-    grid-column: 1 / -1;
-    grid-row: 4;
-    min-height: 40px;
-  }
-
-  body.is-hub #auth-actions {
-    grid-column: 1;
-    grid-row: 3;
-    margin-left: 0;
-    justify-content: stretch;
-  }
-
+  body.is-hub .invite-toggle,
   body.is-hub .progress-toggle {
-    grid-column: 2;
-    grid-row: 3;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 10px;
-    font-size: 0.78rem;
+    font-size: 0.82rem;
   }
 
   body.is-hub #auth-actions .btn,
@@ -2170,6 +2293,12 @@ body.is-group-detail .groups-view {
 }
 
 @media (min-width: 760px) {
+  .app-nav,
+  .hub-nav {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
   body.is-hub .platform-top,
   body.is-hub .layout-shell,
   body.is-hub .site-footer {
@@ -2229,10 +2358,11 @@ body.is-group-detail .groups-view {
     font-size: 0.9rem;
   }
 
-  body.is-hub .hub-nav .nav-btn {
-    min-height: 36px;
-    padding: 0 10px;
-    font-size: 0.8rem;
+  body.is-hub .hub-nav .nav-btn,
+  .app-nav .nav-btn {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 0.84rem;
   }
 
   .layout-shell {

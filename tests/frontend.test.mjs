@@ -313,21 +313,21 @@ describe("AI Study Hub Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228c",
-      "js/redirect.js?v=20261228c",
-      "js/firebase-init.js?v=20261228c",
-      "js/cyborg-avatar.js?v=20261228c",
-      "js/drawer-swipe.js?v=20261228c",
-      "js/hub-pages.js?v=20261228c",
-      "js/cert-catalog.js?v=20261228c",
-      "js/groups.js?v=20261228c",
-      "js/groups-ui.js?v=20261228c",
-      "app.js?v=20261228c"
+      "styles.css?v=20261228e",
+      "js/redirect.js?v=20261228e",
+      "js/firebase-init.js?v=20261228e",
+      "js/cyborg-avatar.js?v=20261228e",
+      "js/drawer-swipe.js?v=20261228e",
+      "js/hub-pages.js?v=20261228e",
+      "js/cert-catalog.js?v=20261228e",
+      "js/groups.js?v=20261228e",
+      "js/groups-ui.js?v=20261228e",
+      "app.js?v=20261228e"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228c/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228c/);
+    assert.match(privacy, /styles\.css\?v=20261228e/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261228e/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -390,6 +390,47 @@ describe("AI Study Hub Firebase frontend", () => {
     assert.match(rules, /'courseTag'/);
     assert.match(rules, /validOptionalCourseTag\(\)/);
     assert.match(rules, /optional title, topic, week, courseTag, updatedAt/);
+  });
+
+  it("keeps a persistent top nav, group switcher, and Group Management tab", () => {
+    const html = read("index.html");
+    const css = read("styles.css");
+    const platform = read("js/platform.js");
+    const groupsUi = read("js/groups-ui.js");
+    const groups = read("js/groups.js");
+    assert.match(html, /id="group-switcher"/);
+    assert.match(html, /id="group-switcher-toggle"/);
+    assert.match(html, /id="group-switcher-menu"/);
+    assert.match(html, /Group #1 · Generative AI Leader/);
+    assert.match(html, /id="app-nav"/);
+    assert.match(html, /data-app-nav="manage">Group Management</);
+    assert.match(html, /id="group-manage-view"/);
+    assert.doesNotMatch(html, /id="app-nav"[^>]*hub-only/);
+    assert.match(css, /\.app-nav/);
+    assert.match(css, /\.group-switcher-menu/);
+    assert.match(css, /body\.is-manage/);
+    assert.match(platform, /showGroupManagement/);
+    assert.match(platform, /#manage/);
+    assert.match(groupsUi, /\+ Browse or Create Group/);
+    assert.match(groupsUi, /Create your own study group/);
+    assert.match(groupsUi, /manage-host-form/);
+    assert.match(groups, /switcherLabel/);
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(ids.length, new Set(ids).size);
+  });
+
+  it("deploys Firebase Hosting only from GitHub Actions", () => {
+    const workflow = read(".github/workflows/firebase-hosting-deploy.yml");
+    assert.match(workflow, /branches: \[main\]/);
+    assert.match(workflow, /workflow_dispatch:/);
+    assert.match(workflow, /contents: read/);
+    assert.match(workflow, /FirebaseExtended\/action-hosting-deploy@v0/);
+    assert.match(workflow, /FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5/);
+    assert.match(workflow, /channelId: live/);
+    assert.match(workflow, /projectId: ai-study-group-hub-17fe5/);
+    assert.match(workflow, /steps\.hosting-secret\.outputs\.present == 'true'/);
+    assert.doesNotMatch(workflow, /firestore/i);
+    assert.doesNotMatch(workflow, /--only hosting,firestore/);
   });
 
   it("uses charcoal and slate accents with readable contrast tokens", () => {

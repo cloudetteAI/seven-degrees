@@ -1839,6 +1839,9 @@
     renderAuthButtons(document.getElementById("auth-actions-progress"));
     applyView();
     renderProgressSidebar();
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderSwitcher === "function") {
+      root.StudyGroupsUi.renderSwitcher();
+    }
     var switcher = document.getElementById("course-switcher");
     if (switcher) {
       while (switcher.firstChild) switcher.removeChild(switcher.firstChild);
@@ -2230,12 +2233,29 @@
     if (action === "delete-board") deleteBoardMember(target.getAttribute("data-id"));
     if (action === "sign-google") startGoogleSignIn();
     if (action === "sign-out") signOut();
-    if (action === "show-landing") {
-      if (state.session) showGroupsHome();
-      else showLanding();
-    }
+    if (action === "show-landing") showLanding();
     if (action === "show-groups") showGroupsHome();
-    if (action === "explore-course") showHub("overview");
+    if (action === "show-manage") {
+      if (root.StudyGroupsUi && typeof root.StudyGroupsUi.showManagement === "function") {
+        root.StudyGroupsUi.showManagement();
+      } else {
+        showGroupManagement();
+      }
+    }
+    if (action === "open-active-hub") {
+      if (root.StudyGroupsUi && typeof root.StudyGroupsUi.openActiveHub === "function") {
+        root.StudyGroupsUi.openActiveHub();
+      } else {
+        showHub("overview");
+      }
+    }
+    if (action === "explore-course") {
+      if (root.StudyGroupsUi && typeof root.StudyGroupsUi.openActiveHub === "function") {
+        root.StudyGroupsUi.openActiveHub();
+      } else {
+        showHub("overview");
+      }
+    }
     if (action === "start-pretest") {
       showHub("pretest");
       if (root.CourseApp && root.CourseApp.startPretest) root.CourseApp.startPretest();
@@ -2430,6 +2450,7 @@
     }
     if ((pages && pages.isLandingHash(hash)) || hash === "#home" || hash === "#landing") return "landing";
     if (hash === "#groups" || hash === "#groups-home") return "groups";
+    if (hash === "#manage" || hash === "#group-management") return "manage";
     if (hash.indexOf("#group-") === 0) return "group";
     if ((pages && pages.isHubHash(hash)) || hash === "#course" || hash === "#hub") return "hub";
     return null;
@@ -2463,29 +2484,36 @@
     var landing = state.view === "landing";
     var groups = state.view === "groups";
     var groupDetail = state.view === "group";
+    var manage = state.view === "manage";
     var hub = state.view === "hub";
     document.body.classList.toggle("is-landing", landing);
     document.body.classList.toggle("is-hub", hub);
     document.body.classList.toggle("is-groups", groups);
     document.body.classList.toggle("is-group-detail", groupDetail);
+    document.body.classList.toggle("is-manage", manage);
     var landingView = document.getElementById("landing-view");
     if (landingView) landingView.hidden = !landing;
     var groupsView = document.getElementById("groups-view");
     if (groupsView) groupsView.hidden = !groups;
     var groupDetailView = document.getElementById("group-detail-view");
     if (groupDetailView) groupDetailView.hidden = !groupDetail;
+    var manageView = document.getElementById("group-manage-view");
+    if (manageView) manageView.hidden = !manage;
     var skip = document.getElementById("skip-link");
     if (skip) {
-      skip.setAttribute("href", landing ? "#landing-main" : (groups || groupDetail ? "#groups-home-title" : "#main"));
-      skip.textContent = landing ? "Skip to welcome" : (groups || groupDetail ? "Skip to study groups" : "Skip to course content");
+      skip.setAttribute("href", landing ? "#landing-main" : (manage ? "#group-manage-title" : (groups || groupDetail ? "#groups-home-title" : "#main")));
+      skip.textContent = landing ? "Skip to welcome" : (manage ? "Skip to group management" : (groups || groupDetail ? "Skip to study groups" : "Skip to course content"));
     }
     document.title = landing
       ? "AI Study Hub"
-      : (groups || groupDetail ? "AI Study Hub · Study groups" : "AI Study Hub · Generative AI Leader Study Course");
+      : (manage ? "AI Study Hub · Group Management" : (groups || groupDetail ? "AI Study Hub · Study groups" : "AI Study Hub · Generative AI Leader Study Course"));
     var dialog = document.getElementById("invite-dialog");
     if (dialog) dialog.hidden = !state.inviteOpen;
     renderProfileDialog();
     renderProgressSidebar();
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderChrome === "function") {
+      root.StudyGroupsUi.renderChrome();
+    }
   }
 
   function setHash(next, page, replace) {
@@ -2493,9 +2521,11 @@
       ? "#home"
       : next === "groups"
         ? "#groups"
-        : next === "group"
-          ? ("#group-" + (page || "detail"))
-          : ("#" + ((hubPages() && hubPages().hashForPage(page || currentHubPage())) || "overview"));
+        : next === "manage"
+          ? "#manage"
+          : next === "group"
+            ? ("#group-" + (page || "detail"))
+            : ("#" + ((hubPages() && hubPages().hashForPage(page || currentHubPage())) || "overview"));
     writeLocationHash(hash, replace === true);
   }
 
@@ -2522,6 +2552,17 @@
     state.view = "group";
     state.inviteOpen = false;
     setHash("group", groupId || "detail");
+    applyView();
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.render === "function") {
+      root.StudyGroupsUi.render();
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function showGroupManagement() {
+    state.view = "manage";
+    state.inviteOpen = false;
+    setHash("manage");
     applyView();
     if (root.StudyGroupsUi && typeof root.StudyGroupsUi.render === "function") {
       root.StudyGroupsUi.render();
@@ -2613,6 +2654,17 @@
       var page = (pages && pages.pageFromHash(hash)) || "overview";
       root.CourseApp.showView(page, { updateHash: false });
     }
+    if (hashed === "manage" && root.StudyGroupsUi && typeof root.StudyGroupsUi.showManagement === "function") {
+      root.StudyGroupsUi.showManagement();
+      return;
+    }
+    if (hashed === "group") {
+      var groupId = String(hash || "").replace(/^#group-/, "");
+      if (groupId && groupId !== "detail" && root.StudyGroupsUi && typeof root.StudyGroupsUi.openGroup === "function") {
+        root.StudyGroupsUi.openGroup(groupId);
+        return;
+      }
+    }
     if ((hashed === "groups" || hashed === "group") && root.StudyGroupsUi && root.StudyGroupsUi.render) {
       root.StudyGroupsUi.render();
     }
@@ -2696,6 +2748,7 @@
       }
     }
     if (state.view === "groups") setHash("groups", null, true);
+    if (state.view === "manage") setHash("manage", null, true);
     if (root.StudyGroupsUi && typeof root.StudyGroupsUi.boot === "function") {
       await root.StudyGroupsUi.boot();
     }
@@ -2725,6 +2778,7 @@
     isHubVisible: function () { return state.view === "hub"; },
     showGroupsHome: showGroupsHome,
     showGroupDetail: showGroupDetail,
+    showGroupManagement: showGroupManagement,
     showHub: showHub,
     onViewChange: function (view) {
       if (view === "help") {

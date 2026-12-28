@@ -1,0 +1,35 @@
+name: Firebase Hosting Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-hosting:
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Firebase Hosting deploy secret
+        id: hosting-secret
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Firebase Hosting deploy. Add repository secret FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5 to enable auto-deploy."
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy Firebase Hosting
+        if: steps.hosting-secret.outputs.present == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_AI_STUDY_GROUP_HUB_17FE5 }}
+          channelId: live
+          projectId: ai-study-group-hub-17fe5

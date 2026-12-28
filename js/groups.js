@@ -169,6 +169,21 @@
     });
   }
 
+  function hostLabel(group) {
+    var name = String((group && group.hostDisplayName) || "").replace(/\s+/g, " ").trim();
+    if (!name || /^host$/i.test(name)) return "Host";
+    return "Host " + name;
+  }
+
+  function switcherLabel(group) {
+    if (!group || group.id === FLAGSHIP_GROUP_ID) return "Group #1 · Generative AI Leader";
+    var cert = catalog() && catalog().getCert(group.certId);
+    var certLabel = cert ? cert.name : (group.certId || "Study group");
+    var name = clampName(group.name) || "Study group";
+    if (name === certLabel) return name;
+    return name + " · " + certLabel;
+  }
+
   function flagshipPreview(hostDisplayName) {
     return {
       id: FLAGSHIP_GROUP_ID,
@@ -271,6 +286,8 @@
     parseInviteSearch: parseInviteSearch,
     inviteLink: inviteLink,
     filterPublicGroups: filterPublicGroups,
+    hostLabel: hostLabel,
+    switcherLabel: switcherLabel,
     flagshipPreview: flagshipPreview,
     validateCreateInput: validateCreateInput,
     groupDocPayload: groupDocPayload

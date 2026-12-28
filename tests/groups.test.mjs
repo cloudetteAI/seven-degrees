@@ -143,6 +143,17 @@ describe("Group membership cap and invite helpers", () => {
     assert.equal(filtered[0].name, "Open AWS");
   });
 
+  it("labels the flagship group for the top-bar switcher", () => {
+    const { StudyGroups } = loadGroupsRuntime();
+    assert.equal(StudyGroups.switcherLabel(StudyGroups.flagshipPreview("Host")), "Group #1 · Generative AI Leader");
+    assert.equal(StudyGroups.hostLabel(StudyGroups.flagshipPreview("Host")), "Host");
+    assert.equal(StudyGroups.hostLabel({ hostDisplayName: "Bee" }), "Host Bee");
+    assert.equal(
+      StudyGroups.switcherLabel({ id: "aws-circle", name: "Cloud Circle", certId: "aws-saa" }),
+      "Cloud Circle · AWS Certified Solutions Architect – Associate"
+    );
+  });
+
   it("parses invite links and rejects custom certs or bad names", () => {
     const { StudyGroups } = loadGroupsRuntime();
     const invite = StudyGroups.parseInviteSearch("?group=genai-leader&code=ABCD1234EF");
