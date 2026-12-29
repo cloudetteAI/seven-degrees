@@ -15,11 +15,14 @@ service cloud.firestore {
     //   betaTester: optional bool
     //   betaTesterSince: optional timestamp, required when opting in
     //   betaTesterOptOutAt: optional timestamp, required when opting out
+    //   weeklyPlanEmail: optional bool, default off
+    //   weeklyPlanEmailUpdatedAt: optional timestamp, required when the weekly email choice changes
     //   NEVER email, legal name, or other IdP profile fields
     //
     // users/{userId}/memberships/{groupId}
     //   groupId, courseId, pace, role, status, enrolledAt, schemaVersion
     //   optional finishStage: test | cert | next
+    //   optional chatPostEmail: bool, host only, default on when missing
     //   Legacy docs may still have joinedAt instead of enrolledAt.
     //   NEVER email or names
     //
@@ -32,7 +35,7 @@ service cloud.firestore {
     //
     // courses/{courseId}/weeks/{weekId}/comments/{docId}
     //   uid, nickname, avatar, accentColor, text, createdAt
-    //   optional courseTag, updatedAt
+    //   optional courseTag, updatedAt, editedAt
     //
     // courses/{courseId}/weeks/{weekId}/comments/{docId}/likes/{likeId}
     //   uid, createdAt
@@ -40,16 +43,17 @@ service cloud.firestore {
     //
     // courses/{courseId}/weeks/{weekId}/comments/{docId}/replies/{replyId}
     //   uid, nickname, avatar, accentColor, text, createdAt
-    //   optional updatedAt
+    //   optional updatedAt, editedAt
     //
     // courses/{courseId}/helpBoard/{questionId}
     //   uid, nickname, avatar, accentColor, text, createdAt
-    //   optional title, topic, week, courseTag, updatedAt
+    //   optional title, topic, week, courseTag, groupId, updatedAt, editedAt
     //   courseTag: general | course-1 | course-2 | course-3 | course-4 | course-5
+    //   groupId lets an outside job query Chat Room posts for one group since time T
     //
     // courses/{courseId}/helpBoard/{questionId}/replies/{replyId}
     //   uid, nickname, avatar, accentColor, text, createdAt
-    //   optional updatedAt
+    //   optional groupId, updatedAt, editedAt
     //
     // courses/{courseId}/board/{userId}
     //   uid, nickname (1-7), avatar, accentColor, pace,
@@ -115,6 +119,13 @@ service cloud.firestore {
     function isGroupMember(groupId) {
       return signedIn()
         && exists(memberPath(groupId, request.auth.uid));
+    }
+
+    function validGroupId(value) {
+      return value is string
+        && value.size() >= 1
+        && value.size() <= 128
+        && value.matches('^[A-Za-z0-9_-]+$');
     }
 
     function validCertId(value) {
@@ -434,15 +445,40 @@ service cloud.firestore {
         );
     }
 
+    function validOptionalWeeklyPlanEmail() {
+      return (!('weeklyPlanEmail' in request.resource.data) || request.resource.data.weeklyPlanEmail is bool)
+        && (!('weeklyPlanEmailUpdatedAt' in request.resource.data) || request.resource.data.weeklyPlanEmailUpdatedAt is timestamp)
+        && unchangedOrRequestTime('weeklyPlanEmailUpdatedAt')
+        && (
+          !('weeklyPlanEmail' in request.resource.data)
+          || (
+            'weeklyPlanEmailUpdatedAt' in request.resource.data
+            && (
+              request.resource.data.weeklyPlanEmailUpdatedAt == request.time
+              || (
+                resource != null
+                && resource.data.weeklyPlanEmail == request.resource.data.weeklyPlanEmail
+                && request.resource.data.weeklyPlanEmailUpdatedAt == resource.data.weeklyPlanEmailUpdatedAt
+              )
+            )
+          )
+        )
+        && (
+          !('weeklyPlanEmailUpdatedAt' in request.resource.data)
+          || 'weeklyPlanEmail' in request.resource.data
+        );
+    }
+
     function isValidUser() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt'])
+        && request.resource.data.keys().hasOnly(['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt', 'weeklyPlanEmail', 'weeklyPlanEmailUpdatedAt'])
         && request.resource.data.keys().hasAll(['nickname', 'avatar', 'accentColor', 'progress', 'updatedAt'])
         && validNickname(request.resource.data.nickname)
         && validAvatar(request.resource.data.avatar)
         && validAccent(request.resource.data.accentColor)
         && validOptionalPace()
         && validOptionalBetaFields()
+        && validOptionalWeeklyPlanEmail()
         && request.resource.data.progress is map
         && request.resource.data.progress.size() <= 12
         && request.resource.data.updatedAt is timestamp;
@@ -461,8 +497,20 @@ service cloud.firestore {
         );
     }
 
+    function validOptionalChatPostEmail(groupId) {
+      return !('chatPostEmail' in request.resource.data)
+        || (
+          request.resource.data.chatPostEmail is bool
+          && request.resource.data.role == 'host'
+          && (
+            (exists(groupPath(groupId)) && get(groupPath(groupId)).data.hostUid == request.auth.uid)
+            || (existsAfter(groupPath(groupId)) && getAfter(groupPath(groupId)).data.hostUid == request.auth.uid)
+          )
+        );
+    }
+
     function isValidMembership(groupId) {
-      return request.resource.data.keys().hasOnly(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion', 'finishStage'])
+      return request.resource.data.keys().hasOnly(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion', 'finishStage', 'chatPostEmail'])
         && request.resource.data.keys().hasAll(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion'])
         && request.resource.data.groupId == groupId
         && validCertId(request.resource.data.courseId)
@@ -472,6 +520,7 @@ service cloud.firestore {
         && validMembershipEnrolledAt()
         && request.resource.data.schemaVersion == 2
         && validFinishStage()
+        && validOptionalChatPostEmail(groupId)
         && !('email' in request.resource.data)
         && !('nickname' in request.resource.data)
         && !('name' in request.resource.data);
@@ -524,7 +573,7 @@ service cloud.firestore {
 
     function isValidComment() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'courseTag', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'courseTag', 'createdAt', 'updatedAt', 'editedAt'])
         && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.uid.size() >= 1
@@ -535,12 +584,13 @@ service cloud.firestore {
         && validText(request.resource.data.text)
         && validOptionalCourseTag()
         && request.resource.data.createdAt is timestamp
-        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp)
+        && (!('editedAt' in request.resource.data) || request.resource.data.editedAt is timestamp);
     }
 
     function isValidCommentReply() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt', 'updatedAt', 'editedAt'])
         && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.uid.size() >= 1
@@ -550,7 +600,8 @@ service cloud.firestore {
         && validAccent(request.resource.data.accentColor)
         && validText(request.resource.data.text)
         && request.resource.data.createdAt is timestamp
-        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp)
+        && (!('editedAt' in request.resource.data) || request.resource.data.editedAt is timestamp);
     }
 
     function isValidLike() {
@@ -562,9 +613,13 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp;
     }
 
+    function validOptionalGroupId() {
+      return !('groupId' in request.resource.data) || validGroupId(request.resource.data.groupId);
+    }
+
     function isValidHelpQuestion() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'title', 'topic', 'week', 'courseTag', 'text', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'title', 'topic', 'week', 'courseTag', 'groupId', 'text', 'createdAt', 'updatedAt', 'editedAt'])
         && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.uid.size() >= 1
@@ -577,13 +632,15 @@ service cloud.firestore {
         && validOptionalTag('topic')
         && validOptionalTag('week')
         && validOptionalCourseTag()
+        && validOptionalGroupId()
         && request.resource.data.createdAt is timestamp
-        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp)
+        && (!('editedAt' in request.resource.data) || request.resource.data.editedAt is timestamp);
     }
 
     function isValidHelpReply() {
       return noPrivateIdentity()
-        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'topic', 'week', 'text', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'topic', 'week', 'groupId', 'text', 'createdAt', 'updatedAt', 'editedAt'])
         && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'text', 'createdAt'])
         && request.resource.data.uid is string
         && request.resource.data.uid.size() >= 1
@@ -594,8 +651,20 @@ service cloud.firestore {
         && validHelpText(request.resource.data.text)
         && validOptionalTag('topic')
         && validOptionalTag('week')
+        && validOptionalGroupId()
         && request.resource.data.createdAt is timestamp
-        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp)
+        && (!('editedAt' in request.resource.data) || request.resource.data.editedAt is timestamp);
+    }
+
+    function isAuthorTextEdit() {
+      return signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+        && request.resource.data.editedAt == request.time
+        && !('email' in request.resource.data);
     }
 
     match /users/{userId} {
@@ -673,13 +742,11 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && isValidComment()
-        && !('updatedAt' in request.resource.data);
-      allow update: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == resource.data.uid
-        && !('email' in request.resource.data)
-        && isValidComment()
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.createdAt == request.time
+        && !('updatedAt' in request.resource.data)
+        && !('editedAt' in request.resource.data);
+      allow update: if isAuthorTextEdit()
+        && isValidComment();
       allow delete: if canDeleteOwnOrModerate();
 
       match /likes/{likeId} {
@@ -696,13 +763,11 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.resource.data.uid == request.auth.uid
           && isValidCommentReply()
-          && !('updatedAt' in request.resource.data);
-        allow update: if signedIn()
-          && resource.data.uid == request.auth.uid
-          && request.resource.data.uid == resource.data.uid
-          && !('email' in request.resource.data)
-          && isValidCommentReply()
-          && request.resource.data.createdAt == resource.data.createdAt;
+          && request.resource.data.createdAt == request.time
+          && !('updatedAt' in request.resource.data)
+          && !('editedAt' in request.resource.data);
+        allow update: if isAuthorTextEdit()
+          && isValidCommentReply();
         allow delete: if canDeleteOwnOrModerate();
       }
     }
@@ -712,13 +777,12 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && isValidHelpQuestion()
-        && !('updatedAt' in request.resource.data);
-      allow update: if signedIn()
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == resource.data.uid
-        && !('email' in request.resource.data)
-        && isValidHelpQuestion()
-        && request.resource.data.createdAt == resource.data.createdAt;
+        && request.resource.data.createdAt == request.time
+        && validGroupId(request.resource.data.groupId)
+        && !('updatedAt' in request.resource.data)
+        && !('editedAt' in request.resource.data);
+      allow update: if isAuthorTextEdit()
+        && isValidHelpQuestion();
       allow delete: if canDeleteOwnOrModerate();
 
       match /replies/{replyId} {
@@ -726,13 +790,12 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.resource.data.uid == request.auth.uid
           && isValidHelpReply()
-          && !('updatedAt' in request.resource.data);
-        allow update: if signedIn()
-          && resource.data.uid == request.auth.uid
-          && request.resource.data.uid == resource.data.uid
-          && !('email' in request.resource.data)
-          && isValidHelpReply()
-          && request.resource.data.createdAt == resource.data.createdAt;
+          && request.resource.data.createdAt == request.time
+          && validGroupId(request.resource.data.groupId)
+          && !('updatedAt' in request.resource.data)
+          && !('editedAt' in request.resource.data);
+        allow update: if isAuthorTextEdit()
+          && isValidHelpReply();
         allow delete: if canDeleteOwnOrModerate();
       }
     }

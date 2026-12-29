@@ -4,7 +4,7 @@ import { readRepo as read } from "./repo-path.mjs";
 
 function userWriteAllowed(rules, { authUid, docUid, existing, next, requestTime }) {
   if (!authUid || authUid !== docUid) return false;
-  const allowed = ["nickname", "avatar", "accentColor", "progress", "pace", "updatedAt", "betaTester", "betaTesterSince", "betaTesterOptOutAt"];
+  const allowed = ["nickname", "avatar", "accentColor", "progress", "pace", "updatedAt", "betaTester", "betaTesterSince", "betaTesterOptOutAt", "weeklyPlanEmail", "weeklyPlanEmailUpdatedAt"];
   const keys = Object.keys(next);
   if (!keys.every((key) => allowed.includes(key))) return false;
   if (!["nickname", "avatar", "accentColor", "progress", "updatedAt"].every((key) => key in next)) return false;

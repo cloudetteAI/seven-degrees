@@ -26,6 +26,7 @@
 
   var els = {
     factGrid: document.getElementById("fact-grid"),
+    factsOfficial: document.getElementById("course-facts-official"),
     naming: document.getElementById("naming-callout"),
     progressPct: document.getElementById("progress-pct"),
     progressBar: document.getElementById("progress-bar"),
@@ -323,8 +324,37 @@
     });
   }
 
+  function currentOfficialCert() {
+    var certId = (data && data.meta && data.meta.courseId) || "genai-leader";
+    if (root.CertCatalog && typeof root.CertCatalog.getCert === "function") {
+      return root.CertCatalog.getCert(certId);
+    }
+    return null;
+  }
+
+  function renderOfficialCourseNote(container, cert, courseData) {
+    if (!container) return;
+    clear(container);
+    var helper = root.CourseOfficialLink;
+    var info = helper && typeof helper.officialCourseLink === "function"
+      ? helper.officialCourseLink({ cert: cert, courseData: courseData })
+      : null;
+    if (!info) return;
+    container.appendChild(el("p", { className: "section-copy", text: info.note }));
+    if (info.href) {
+      container.appendChild(el("a", {
+        className: "btn btn-primary course-facts-link",
+        href: info.href,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        text: info.label
+      }));
+    }
+  }
+
   function renderFacts() {
     if (!els.factGrid || !els.naming) return;
+    renderOfficialCourseNote(els.factsOfficial, currentOfficialCert(), data);
     clear(els.factGrid);
     data.exam.facts.forEach(function (fact) {
       els.factGrid.appendChild(el("div", { className: "fact-card" }, [
@@ -404,7 +434,7 @@
     if (isPhoneLayout()) {
       buttons.forEach(function (btn) { tools.appendChild(btn); });
     } else {
-      buttons.forEach(function (btn) { header.insertBefore(btn, nav); });
+      buttons.forEach(function (btn) { nav.parentNode.insertBefore(btn, nav); });
     }
   }
 
@@ -535,6 +565,9 @@
     }
     updateHubViewTitle();
     syncStickyHeaderOffset();
+    if (root.SidebarCollapse && typeof root.SidebarCollapse.updateOverflowCues === "function") {
+      root.SidebarCollapse.updateOverflowCues();
+    }
   }
 
   function showView(view, shouldScroll, options) {

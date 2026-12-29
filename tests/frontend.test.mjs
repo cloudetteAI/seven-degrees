@@ -94,7 +94,7 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(rules, /function validPace\(value\)/);
     assert.match(rules, /value in \['2-week', '4-week'\]/);
     assert.match(rules, /validOptionalPace\(\)/);
-    assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt'\]\)/);
+    assert.match(rules, /hasOnly\(\['nickname', 'avatar', 'accentColor', 'progress', 'pace', 'updatedAt', 'betaTester', 'betaTesterSince', 'betaTesterOptOutAt', 'weeklyPlanEmail', 'weeklyPlanEmailUpdatedAt'\]\)/);
   });
 
   it("keeps the moderator email out of public HTML, CSS, and JS", () => {
@@ -111,12 +111,15 @@ describe("7 Degrees Firebase frontend", () => {
       "js/catalog.js",
       "js/cert-catalog.js",
       "js/groups.js",
+      "js/my-groups.js",
       "js/groups-ui.js",
       "js/next-milestone.js",
       "js/milestone-ui.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
+      "js/sidebar-collapse.js",
+      "js/course-official-link.js",
       "js/hub-pages.js",
       "js/main.js",
       "README.md"
@@ -313,12 +316,15 @@ describe("7 Degrees Firebase frontend", () => {
       "js/catalog.js",
       "js/cert-catalog.js",
       "js/groups.js",
+      "js/my-groups.js",
       "js/groups-ui.js",
       "js/milestone-ui.js",
       "js/admin.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
+      "js/sidebar-collapse.js",
+      "js/course-official-link.js",
       "js/hub-pages.js",
       "js/main.js"
     ].forEach((file) => {
@@ -332,23 +338,26 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261229e",
-      "js/redirect.js?v=20261229e",
-      "js/firebase-init.js?v=20261229e",
-      "js/cyborg-avatar.js?v=20261229e",
-      "js/drawer-swipe.js?v=20261229e",
-      "js/hub-pages.js?v=20261229e",
-      "js/cert-catalog.js?v=20261229e",
-      "js/groups.js?v=20261229e",
-      "js/groups-ui.js?v=20261229e",
-      "js/next-milestone.js?v=20261229e",
-      "js/milestone-ui.js?v=20261229e",
-      "app.js?v=20261229e"
+      "styles.css?v=20261229g",
+      "js/redirect.js?v=20261229g",
+      "js/firebase-init.js?v=20261229g",
+      "js/cyborg-avatar.js?v=20261229g",
+      "js/drawer-swipe.js?v=20261229g",
+      "js/sidebar-collapse.js?v=20261229g",
+      "js/course-official-link.js?v=20261229g",
+      "js/hub-pages.js?v=20261229g",
+      "js/cert-catalog.js?v=20261229g",
+      "js/groups.js?v=20261229g",
+      "js/my-groups.js?v=20261229g",
+      "js/groups-ui.js?v=20261229g",
+      "js/next-milestone.js?v=20261229g",
+      "js/milestone-ui.js?v=20261229g",
+      "app.js?v=20261229g"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261229e/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261229e/);
+    assert.match(privacy, /styles\.css\?v=20261229g/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229g/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -414,7 +423,7 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(platform, /openHubView\("help"\)/);
     assert.match(rules, /'courseTag'/);
     assert.match(rules, /validOptionalCourseTag\(\)/);
-    assert.match(rules, /optional title, topic, week, courseTag, updatedAt/);
+    assert.match(rules, /optional title, topic, week, courseTag, groupId, updatedAt, editedAt/);
   });
 
   it("keeps a persistent top nav, group switcher, and Group Management tab", () => {
@@ -486,11 +495,15 @@ describe("7 Degrees Firebase frontend", () => {
     const css = read("styles.css");
     const platform = read("js/platform.js");
     const privacy = read("privacy.html");
-    assert.match(html, /<strong>7 Degrees: AI Study Groups<\/strong>/);
+    assert.match(html, /<strong>7 Degrees<\/strong>/);
+    assert.match(html, /class="brand-subtitle">AI Study Groups</);
+    assert.match(html, /class="brand-bar"/);
     assert.match(html, /class="beta-badge"[^>]*>Beta</);
     assert.match(html, /aria-label="7 Degrees: AI Study Groups, beta"/);
     assert.match(privacy, /class="beta-badge"[^>]*>Beta</);
     assert.match(privacy, /aria-label="7 Degrees: AI Study Groups, beta"/);
+    assert.match(privacy, /<strong>7 Degrees<\/strong>/);
+    assert.match(read("admin.html"), /<strong>7 Degrees<\/strong>/);
     assert.match(css, /\.beta-badge \{[\s\S]*background: #e0b03a/);
     assert.match(css, /\.beta-badge \{[\s\S]*color: #1c2430/);
     assert.match(css, /\.beta-badge \{[\s\S]*border: 1.5px solid #1c2430/);
@@ -622,6 +635,57 @@ describe("7 Degrees Firebase frontend", () => {
     assert.equal(ids.length, new Set(ids).size);
   });
 
+  it("makes Hub sidebars collapsible and hides Hub scrollbars", () => {
+    const html = read("index.html");
+    const css = read("styles.css");
+    const collapse = read("js/sidebar-collapse.js");
+    const platform = read("js/platform.js");
+    const dataMap = read("docs/data-map.md");
+    assert.match(html, /id="progress-collapse-toggle"/);
+    assert.match(html, /id="toolbar-collapse-toggle"/);
+    assert.match(html, /aria-controls="progress-sidebar-body"/);
+    assert.match(html, /aria-controls="study-toolbar-body"/);
+    assert.match(html, /aria-label="Collapse Personal progress"/);
+    assert.match(html, /aria-label="Collapse This week"/);
+    assert.match(html, /aria-label="Expand Personal progress"/);
+    assert.match(html, /aria-label="Expand This week"/);
+    assert.match(html, /js\/sidebar-collapse\.js/);
+    assert.match(collapse, /studyGroup\.sidebarCollapse\.v1/);
+    assert.match(collapse, /localStorage/);
+    assert.doesNotMatch(collapse, /firestore|Firestore/);
+    assert.match(css, /--hub-sidebar-rail: 56px/);
+    assert.match(css, /scrollbar-width: none/);
+    assert.match(css, /::-webkit-scrollbar/);
+    assert.match(css, /hub-chip-bar\.is-fade-right/);
+    assert.match(css, /prefers-reduced-motion: reduce/);
+    assert.match(css, /\.sidebar-collapse-toggle \{[\s\S]*min-height: 44px/);
+    assert.match(css, /\.sidebar-rail-btn \{[\s\S]*min-width: 44px/);
+    assert.match(css, /\.sidebar-rail-btn \{[\s\S]*min-height: 168px/);
+    assert.match(platform, /sidebarAuth/);
+    assert.match(platform, /auth-actions-toolbar/);
+    assert.match(dataMap, /studyGroup\.sidebarCollapse\.v1/);
+    assert.match(read("js/main.js"), /SidebarCollapse\.boot/);
+  });
+
+  it("explains Hub course details and links to the official course", () => {
+    const html = read("index.html");
+    const app = read("app.js");
+    const helper = read("js/course-official-link.js");
+    const groupsUi = read("js/groups-ui.js");
+    assert.match(html, /id="course-facts"/);
+    assert.match(html, /id="course-facts-official"/);
+    assert.match(html, /id="learning-hero-card"[\s\S]*id="course-facts"/);
+    assert.match(html, /js\/course-official-link\.js/);
+    assert.match(app, /These details come from the official|renderOfficialCourseNote/);
+    assert.match(app, /rel: "noopener noreferrer"/);
+    assert.match(helper, /Open on Google Skills Boost|Open on " \+ platformLabel/);
+    assert.match(helper, /cloudskillsboost\.google/);
+    assert.match(helper, /skills\.google/);
+    assert.match(groupsUi, /CourseOfficialLink/);
+    assert.match(groupsUi, /noopener noreferrer/);
+    assert.match(read("js/course-genai-leader.js"), /https:\/\/www\.skills\.google\/paths\/1951/);
+  });
+
   it("uses honey and gold accents with readable contrast tokens", () => {
     const css = read("styles.css");
     assert.match(css, /--ink: #1c2430/);
@@ -629,7 +693,8 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(css, /--header: #e8b93a/);
     assert.match(css, /--header-text: #1c2430/);
     assert.match(css, /--line: #c5ced8/);
-    assert.match(css, /\.platform-top \{[\s\S]*background-color: var\(--header\)/);
+    assert.match(css, /\.header-controls \{[\s\S]*background-color: var\(--header\)/);
+    assert.match(css, /\.brand-bar \{[\s\S]*background: #fffdf8/);
     assert.match(css, /\.site-footer \{[\s\S]*background-color: var\(--header\)/);
     assert.match(css, /\.btn-primary \{[\s\S]*#1c2430/);
     assert.match(css, /\.card \{[\s\S]*border: 1px solid #94a3b8/);

@@ -167,10 +167,6 @@
     return year + "-" + month + "-" + day;
   }
 
-  function icsDate(date) {
-    return formatDate(date).replace(/-/g, "");
-  }
-
   function addDays(date, days) {
     var next = new Date(date.getTime());
     next.setUTCDate(next.getUTCDate() + days);
@@ -305,10 +301,7 @@
     if (!certItem || !pace || !isPaceAllowed(certItem.id, pace.id)) return null;
     var start = parseDate(opts.startDate) || parseDate("2026-12-24");
     var weeks = [];
-    var calendarWeeks = [];
     for (var i = 0; i < pace.weeks; i += 1) {
-      var weekStart = addDays(start, i * 7);
-      var weekEnd = addDays(weekStart, 7);
       var title = weekTitle(certItem, i, pace.weeks);
       var summary = weekSummary(certItem, i, pace.weeks);
       weeks.push({
@@ -322,11 +315,6 @@
           i === pace.weeks - 1 ? "Practice questions and weak-area review" : "Notes and questions for the group"
         ]
       });
-      calendarWeeks.push({
-        start: icsDate(weekStart),
-        end: icsDate(weekEnd),
-        title: "Week " + (i + 1) + " · " + title
-      });
     }
     var callDates = opts.hostVideoCall ? biweeklySundays(formatDate(start), pace.weeks) : [];
     return {
@@ -334,7 +322,6 @@
       pace: pace,
       startDate: formatDate(start),
       weeks: weeks,
-      calendarWeeks: calendarWeeks,
       hostVideoCall: opts.hostVideoCall === true,
       callSchedule: opts.hostVideoCall ? (opts.callSchedule || null) : null,
       callDates: callDates,
@@ -342,18 +329,11 @@
     };
   }
 
-  function icsEscape(value) {
-    return String(value || "")
-      .replace(/\\/g, "\\\\")
-      .replace(/\n/g, "\\n")
-      .replace(/,/g, "\\,")
-      .replace(/;/g, "\\;");
-  }
-
   function planText(plan) {
     if (!plan) return "";
     var lines = [
-      "7 Degrees: AI Study Groups",
+      "7 Degrees",
+      "AI Study Groups",
       "Group: " + plan.groupName,
       "Certification: " + plan.cert.name,
       "Provider: " + plan.cert.provider,
@@ -378,53 +358,6 @@
       lines.push("This group is async-only. No hosted video calls are scheduled.");
     }
     return lines.join("\n");
-  }
-
-  function planIcs(plan) {
-    if (!plan) return "";
-    var events = [];
-    plan.calendarWeeks.forEach(function (week, index) {
-      events.push([
-        "BEGIN:VEVENT",
-        "UID:ai-study-hub-" + plan.cert.id + "-" + plan.pace.id + "-week-" + (index + 1) + "@local",
-        "DTSTAMP:20261224T000000Z",
-        "DTSTART;VALUE=DATE:" + week.start,
-        "DTEND;VALUE=DATE:" + week.end,
-        "SUMMARY:" + icsEscape(week.title),
-        "DESCRIPTION:" + icsEscape(planText(plan)),
-        "END:VEVENT"
-      ].join("\r\n"));
-    });
-    if (plan.hostVideoCall && plan.callSchedule) {
-      plan.callDates.forEach(function (dateStr, index) {
-        var start = zonedLocalToUtcStamp(dateStr, plan.callSchedule.time, plan.callSchedule.timezone);
-        var endDate = start ? new Date(start.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z")) : null;
-        var end = "";
-        if (endDate && !Number.isNaN(endDate.getTime())) {
-          endDate = new Date(endDate.getTime() + 60 * 60 * 1000);
-          end = endDate.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-        }
-        events.push([
-          "BEGIN:VEVENT",
-          "UID:ai-study-hub-" + plan.cert.id + "-call-" + (index + 1) + "@local",
-          "DTSTAMP:20261224T000000Z",
-          "DTSTART:" + start,
-          "DTEND:" + end,
-          "SUMMARY:" + icsEscape((plan.groupName || plan.cert.name) + " · Sunday video call"),
-          "DESCRIPTION:" + icsEscape("Biweekly Sunday study call. Open the group in 7 Degrees: AI Study Groups for the member meeting link."),
-          "END:VEVENT"
-        ].join("\r\n"));
-      });
-    }
-    return [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//7 Degrees: AI Study Groups//Group Plan//EN",
-      "CALSCALE:GREGORIAN",
-      events.join("\r\n"),
-      "END:VCALENDAR",
-      ""
-    ].join("\r\n");
   }
 
   function validateMeetingUrl(value) {
@@ -468,7 +401,6 @@
     defaultPace: defaultPace,
     buildStudyPlan: buildStudyPlan,
     planText: planText,
-    planIcs: planIcs,
     biweeklySundays: biweeklySundays,
     validateMeetingUrl: validateMeetingUrl,
     formatCallInZone: formatCallInZone,

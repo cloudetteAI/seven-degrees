@@ -35,6 +35,8 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | users/{uid} | betaTester | yes | Low | owner; Super Admin | owner | current beta contact opt-in | until the user doc is deleted | no, until Phase 2 delete-account |
 | users/{uid} | betaTesterSince | yes | Low | owner; Super Admin | owner | time the current opt-in was saved | until the user doc is deleted | no, until Phase 2 delete-account |
 | users/{uid} | betaTesterOptOutAt | yes | Low | owner only | owner | time the current opt-out was saved | until the user doc is deleted | no, until Phase 2 delete-account |
+| users/{uid} | weeklyPlanEmail | no | Low | owner only | owner | weekly plan email opt-in, default off; sending is not live yet | until the user doc is deleted | no, until Phase 2 delete-account |
+| users/{uid} | weeklyPlanEmailUpdatedAt | no | Low | owner only | owner | time the weekly plan email choice was saved | until the user doc is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | groupId | yes | Low | owner only | owner | group membership pointer | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | courseId | no | Low | owner only | owner | preset certification for the group | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | pace | no | Low | owner only | owner | one of the group's allowed paces, up to 90 days | until the membership is deleted | no, until Phase 2 delete-account |
@@ -44,6 +46,7 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | users/{uid}/memberships/{groupId} | schemaVersion | no | Low | owner only | owner | membership document version, currently 2 | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | finishStage | no | Low | owner only | owner | finish-line step: `test`, `cert`, or `next` | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | joinedAt | yes | Low | owner only | owner | legacy join time on older memberships | until lazy migration rewrites the membership | no, until Phase 2 delete-account |
+| users/{uid}/memberships/{groupId} | chatPostEmail | no | Low | owner only | host owner of that group | host chat-post email opt-in, default on when missing; sending is not live yet | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/certs/{certId} | certId | no | Low | any signed-in user | owner | preset certification id | until the owner deletes the badge | no, until Phase 2 delete-account |
 | users/{uid}/certs/{certId} | title | no | Low | any signed-in user | owner | certificate title shown on the gold badge | until the owner deletes the badge | no, until Phase 2 delete-account |
 | users/{uid}/certs/{certId} | verifyUrl | no | Low | any signed-in user | owner | public https verify link on an allowlisted badge host | until the owner deletes the badge | no, until Phase 2 delete-account |
@@ -107,7 +110,8 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | courses/{courseId}/weeks/{weekId}/comments/{commentId} | text | yes | Low | any signed-in user | owner | comment body | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId} | courseTag | no | Low | any signed-in user | owner | optional course tag | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId} | createdAt | no | Low | any signed-in user | owner | comment time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
-| courses/{courseId}/weeks/{weekId}/comments/{commentId} | updatedAt | no | Low | any signed-in user | owner | edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/weeks/{weekId}/comments/{commentId} | updatedAt | no | Low | any signed-in user | owner | legacy edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/weeks/{weekId}/comments/{commentId} | editedAt | no | Low | any signed-in user | owner | author edit time, used so moderation can rescan edited comments | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId}/likes/{uid} | uid | yes | Low | any signed-in user | that uid | like owner | until the liker or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId}/likes/{uid} | createdAt | no | Low | any signed-in user | that uid | like time | until the liker or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | uid | yes | Low | any signed-in user | owner | reply author | until the author or a moderator deletes it | no, until Phase 2 delete-account |
@@ -116,7 +120,8 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | accentColor | no | Low | any signed-in user | owner | accent on the reply | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | text | yes | Low | any signed-in user | owner | reply body | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | createdAt | no | Low | any signed-in user | owner | reply time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
-| courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | updatedAt | no | Low | any signed-in user | owner | edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | updatedAt | no | Low | any signed-in user | owner | legacy edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/weeks/{weekId}/comments/{commentId}/replies/{replyId} | editedAt | no | Low | any signed-in user | owner | author edit time, used so moderation can rescan edited replies | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId} | uid | yes | Low | any signed-in user | owner | question author | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId} | nickname | yes | Low | any signed-in user | owner | display name on the question | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId} | avatar | yes | Low | any signed-in user | owner | avatar on the question | until the author or a moderator deletes it | no, until Phase 2 delete-account |
@@ -126,8 +131,10 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | courses/{courseId}/helpBoard/{questionId} | week | no | Low | any signed-in user | owner | optional week tag | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId} | courseTag | no | Low | any signed-in user | owner | optional course tag | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId} | text | yes | Low | any signed-in user | owner | question body | until the author or a moderator deletes it | no, until Phase 2 delete-account |
-| courses/{courseId}/helpBoard/{questionId} | createdAt | no | Low | any signed-in user | owner | question time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
-| courses/{courseId}/helpBoard/{questionId} | updatedAt | no | Low | any signed-in user | owner | edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId} | groupId | yes | Low | any signed-in user | owner | study group for Chat Room queries since time T | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId} | createdAt | no | Low | any signed-in user | owner | question time, required server timestamp | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId} | updatedAt | no | Low | any signed-in user | owner | legacy edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId} | editedAt | no | Low | any signed-in user | owner | author edit time, used so moderation can rescan edited posts | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | uid | yes | Low | any signed-in user | owner | reply author | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | nickname | yes | Low | any signed-in user | owner | display name on the reply | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | avatar | yes | Low | any signed-in user | owner | avatar on the reply | until the author or a moderator deletes it | no, until Phase 2 delete-account |
@@ -135,8 +142,10 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | topic | no | Low | any signed-in user | owner | optional topic tag | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | week | no | Low | any signed-in user | owner | optional week tag | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | text | yes | Low | any signed-in user | owner | reply body | until the author or a moderator deletes it | no, until Phase 2 delete-account |
-| courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | createdAt | no | Low | any signed-in user | owner | reply time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
-| courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | updatedAt | no | Low | any signed-in user | owner | edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | groupId | yes | Low | any signed-in user | owner | study group for Chat Room reply queries since time T | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | createdAt | no | Low | any signed-in user | owner | reply time, required server timestamp | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | updatedAt | no | Low | any signed-in user | owner | legacy edit time | until the author or a moderator deletes it | no, until Phase 2 delete-account |
+| courses/{courseId}/helpBoard/{questionId}/replies/{replyId} | editedAt | no | Low | any signed-in user | owner | author edit time, used so moderation can rescan edited replies | until the author or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/board/{uid} | uid | yes | Low | any signed-in user | owner | board row owner | until the owner or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/board/{uid} | nickname | yes | Low | any signed-in user | owner | board display name | until the owner or a moderator deletes it | no, until Phase 2 delete-account |
 | courses/{courseId}/board/{uid} | avatar | yes | Low | any signed-in user | owner | board avatar | until the owner or a moderator deletes it | no, until Phase 2 delete-account |
@@ -166,6 +175,7 @@ These keys stay on the device. Sign-out clears profile, pace, commitment, and co
 | localStorage studyGroup.genaiLeader.v1 | days, courses, parts, tasks, mastered, quiz, pretest | yes | Low | this browser | this browser | Course 1 local progress | until sign-out or the user clears site data | n/a, device only; cleared on sign-out |
 | localStorage studyGroup.localProgress.{courseId} | days, courses, parts, tasks, mastered, quiz, pretest | yes | Low | this browser | this browser | per-course local progress | until sign-out or the user clears site data | n/a, device only; cleared on sign-out |
 | localStorage studyGroup.activeGroup.v1 | groupId | yes | Low | this browser | this browser | last selected study group | until the user clears site data | n/a, device only |
+| localStorage studyGroup.sidebarCollapse.v1 | left, right | no | Low | this browser | this browser | Hub sidebar collapsed or expanded UI preference | until the user clears site data | n/a, device only |
 
 ## Cleanup notes
 
@@ -173,6 +183,7 @@ These keys stay on the device. Sign-out clears profile, pace, commitment, and co
 - Course progress and the course progress board stay course-scoped. Leaving a group does not delete those course records.
 - Existing groups keep `maxMembers` 20 and continue to work. Missing `maxMembers` is treated as 20 in the client.
 - Older memberships with `joinedAt` stay readable. The client rewrites them to the new membership fields the next time the owner loads My groups.
+- Host chat notification emails, when sending is wired up outside the app, include only the group name, the number of new Chat Room posts, and a link back to the chat. Message text and poster names stay out of that email.
 
 ## Planned Phase 2 changes
 

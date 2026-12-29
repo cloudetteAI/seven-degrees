@@ -51,11 +51,15 @@
     toolbarOpen: false,
     progressOpen: false,
     editingCommentId: null,
+    editingTarget: null,
+    messageMenuId: null,
     saveTimer: null,
     view: "landing",
     userMenuOpen: false,
     betaTester: false,
     betaSaving: false,
+    weeklyPlanEmail: false,
+    weeklyPlanEmailSaving: false,
     betaToastTimer: null,
     inviteOpen: false,
     authBusy: false,
@@ -328,7 +332,8 @@
       courseTag: sanitizeCourseTag(item.courseTag),
       createdAt: item.createdAt,
       updatedAt: item.updatedAt || null,
-      edited: Boolean(item.updatedAt),
+      editedAt: item.editedAt || item.updatedAt || null,
+      edited: Boolean(item.editedAt || item.updatedAt),
       likes: [],
       likeCount: 0,
       likedByMe: false,
@@ -625,8 +630,10 @@
     state.profileComplete = Boolean(remote && nicknameIsValid(remote.nickname) && remote.avatar);
     state.profile = remote ? profileFromStore(remote) : localProfile;
     state.betaTester = Boolean(remote && remote.betaTester === true);
+    state.weeklyPlanEmail = Boolean(remote && remote.weeklyPlanEmail === true);
     persistLocalProfile();
     syncBetaTesterSwitch();
+    syncWeeklyPlanEmailSwitch();
     if (remote && sanitizePace(remote.pace)) {
       restorePace(remote.pace);
     }
@@ -673,6 +680,8 @@
     state.profileOpen = false;
     state.betaTester = false;
     state.betaSaving = false;
+    state.weeklyPlanEmail = false;
+    state.weeklyPlanEmailSaving = false;
     state.isModerator = false;
     state.feed = { checkins: [], comments: [] };
     state.helpBoard = [];
@@ -909,32 +918,140 @@
     }
   }
 
-  async function editComment(commentId, body) {
-    var comments = state.feed.comments || [];
-    var current = comments.filter(function (item) { return item.id === commentId; })[0];
-    if (!current || !state.session || current.uid !== state.session.uid) return;
-    var text = String(body || "").trim().slice(0, 1000);
+  function cleanMessageText(body, maxLen) {
+    return String(body || "").trim().slice(0, maxLen);
+  }
+
+  function activeChatGroupId() {
+    if (root.StudyGroupsUi && typeof root.StudyGroupsUi.activeGroupId === "function") {
+      var groupId = String(root.StudyGroupsUi.activeGroupId() || "").trim();
+      if (groupId) return groupId;
+    }
+    return "genai-leader";
+  }
+
+  function isPhoneMessages() {
+    try {
+      return window.matchMedia && window.matchMedia("(max-width: 759px)").matches;
+    } catch (err) {
+      return window.innerWidth <= 759;
+    }
+  }
+
+  function editedLabel(item) {
+    return item && item.edited ? el("span", { className: "edited-label", text: "(edited)" }) : null;
+  }
+
+  function startEdit(kind, id, parentId) {
+    state.editingTarget = { kind: kind, id: id, parentId: parentId || "" };
+    state.editingCommentId = kind === "comment" ? id : null;
+    state.messageMenuId = null;
+  }
+
+  function cancelEdit() {
+    state.editingTarget = null;
+    state.editingCommentId = null;
+  }
+
+  function isEditing(kind, id) {
+    return Boolean(state.editingTarget && state.editingTarget.kind === kind && state.editingTarget.id === id);
+  }
+
+  async function saveEditedMessage(kind, id, parentId, body) {
+    if (!state.session) return;
+    var maxLen = kind === "help" || kind === "help-reply" ? 2000 : 1000;
+    var text = cleanMessageText(body, maxLen);
     if (!text) return;
     var fb = firebase();
-    state.editingCommentId = null;
-    try {
-      await fb.firestoreMod.updateDoc(
-        commentDocRef(commentId),
-        {
-          uid: current.uid,
-          nickname: current.nickname,
-          avatar: sanitizeAvatar(current.avatarId),
-          accentColor: current.accentColor,
-          text: text,
-          courseTag: sanitizeCourseTag(current.courseTag),
-          createdAt: current.createdAt,
-          updatedAt: fb.firestoreMod.serverTimestamp()
-        }
-      );
-      await loadFeed();
-    } catch (err) {
-      setStatus("Could not edit that comment.");
+    var ref = null;
+    var current = null;
+    if (kind === "comment") {
+      current = (state.feed.comments || []).filter(function (item) { return item.id === id; })[0];
+      ref = commentDocRef(id);
+    } else if (kind === "comment-reply") {
+      var comment = (state.feed.comments || []).filter(function (item) { return item.id === parentId; })[0];
+      current = comment && (comment.replies || []).filter(function (item) { return item.id === id; })[0];
+      ref = fb.firestoreMod.doc(fb.db, "courses", state.courseId, "weeks", state.weekId, "comments", parentId, "replies", id);
+    } else if (kind === "help") {
+      current = (state.helpBoard || []).filter(function (item) { return item.id === id; })[0];
+      ref = fb.firestoreMod.doc(fb.db, "courses", state.courseId, "helpBoard", id);
+    } else if (kind === "help-reply") {
+      var question = (state.helpBoard || []).filter(function (item) { return item.id === parentId; })[0];
+      current = question && (question.replies || []).filter(function (item) { return item.id === id; })[0];
+      ref = fb.firestoreMod.doc(fb.db, "courses", state.courseId, "helpBoard", parentId, "replies", id);
     }
+    if (!current || current.uid !== state.session.uid || !ref) return;
+    cancelEdit();
+    try {
+      await fb.firestoreMod.updateDoc(ref, {
+        text: text,
+        editedAt: fb.firestoreMod.serverTimestamp()
+      });
+      if (kind === "help" || kind === "help-reply") await loadHelpBoard();
+      else await loadFeed();
+    } catch (err) {
+      setStatus("Could not edit that message.");
+    }
+  }
+
+  async function editComment(commentId, body) {
+    return saveEditedMessage("comment", commentId, "", body);
+  }
+
+  function editComposer(kind, id, parentId, value, maxLen) {
+    var wrap = el("div", { className: "message-edit" });
+    var area = el("textarea", {
+      className: "comment-input",
+      maxlength: String(maxLen),
+      "data-edit-kind": kind,
+      "data-edit-id": id,
+      "data-edit-parent": parentId || ""
+    });
+    area.value = value || "";
+    wrap.appendChild(area);
+    wrap.appendChild(el("div", { className: "comment-actions" }, [
+      el("button", { type: "button", className: "btn btn-primary", "data-platform": "save-edit", "data-kind": kind, "data-id": id, "data-parent": parentId || "", text: "Save" }),
+      el("button", { type: "button", className: "btn btn-ghost", "data-platform": "cancel-edit", text: "Cancel" })
+    ]));
+    return wrap;
+  }
+
+  function ownMessageActions(kind, id, parentId, mine) {
+    if (!mine) return null;
+    var menuId = kind + ":" + id;
+    if (isPhoneMessages()) {
+      var wrap = el("div", { className: "message-overflow" });
+      wrap.appendChild(el("button", {
+        type: "button",
+        className: "btn btn-ghost message-more",
+        "data-platform": "toggle-message-menu",
+        "data-menu": menuId,
+        "aria-expanded": state.messageMenuId === menuId ? "true" : "false",
+        "aria-label": "Message actions",
+        text: "More"
+      }));
+      if (state.messageMenuId === menuId) {
+        wrap.appendChild(el("button", {
+          type: "button",
+          className: "btn btn-ghost",
+          "data-platform": "start-edit",
+          "data-kind": kind,
+          "data-id": id,
+          "data-parent": parentId || "",
+          text: "Edit"
+        }));
+      }
+      return wrap;
+    }
+    return el("button", {
+      type: "button",
+      className: "btn btn-ghost",
+      "data-platform": "start-edit",
+      "data-kind": kind,
+      "data-id": id,
+      "data-parent": parentId || "",
+      text: "Edit"
+    });
   }
 
   async function deleteSubcollection(parentRef, name, onlyOwn) {
@@ -1455,12 +1572,20 @@
     visible.forEach(function (question) {
       var courseTag = inferHelpCourseTag(question);
       var badge = courseTag === "general" ? "General" : courseTagLabel(courseTag);
+      var mine = state.session && question.uid === state.session.uid;
       var card = el("article", { className: "help-card" }, [
         memberLine(question),
         el("span", { className: "help-tag", text: badge }),
-        question.title ? el("h3", { text: question.title }) : null,
-        el("p", { text: question.body || question.text })
+        editedLabel(question),
+        question.title ? el("h3", { text: question.title }) : null
       ]);
+      if (isEditing("help", question.id)) {
+        card.appendChild(editComposer("help", question.id, "", question.body || question.text, 2000));
+      } else {
+        card.appendChild(el("p", { text: question.body || question.text }));
+        var questionEdit = ownMessageActions("help", question.id, "", mine);
+        if (questionEdit) card.appendChild(questionEdit);
+      }
       if (canDeleteShared(question)) {
         card.appendChild(el("button", {
           type: "button",
@@ -1471,10 +1596,18 @@
         }));
       }
       (question.replies || []).forEach(function (reply) {
+        var replyMine = state.session && reply.uid === state.session.uid;
         var replyNode = el("div", { className: "help-reply" }, [
           memberLine(reply),
-          el("p", { text: reply.body || reply.text })
+          editedLabel(reply)
         ]);
+        if (isEditing("help-reply", reply.id)) {
+          replyNode.appendChild(editComposer("help-reply", reply.id, question.id, reply.body || reply.text, 2000));
+        } else {
+          replyNode.appendChild(el("p", { text: reply.body || reply.text }));
+          var replyEdit = ownMessageActions("help-reply", reply.id, question.id, replyMine);
+          if (replyEdit) replyNode.appendChild(replyEdit);
+        }
         if (canDeleteShared(reply)) {
           replyNode.appendChild(el("button", {
             type: "button",
@@ -1532,6 +1665,7 @@
       text: text,
       courseTag: courseTag,
       topic: topic,
+      groupId: activeChatGroupId(),
       createdAt: fb.firestoreMod.serverTimestamp()
     };
     if (title) payload.title = title;
@@ -1573,6 +1707,7 @@
           avatar: fields.avatar,
           accentColor: fields.accentColor,
           text: text,
+          groupId: activeChatGroupId(),
           createdAt: fb.firestoreMod.serverTimestamp()
         }
       );
@@ -1878,9 +2013,14 @@
     if (!container) return;
     while (container.firstChild) container.removeChild(container.firstChild);
     var headerAuth = container.id === "auth-actions";
+    var sidebarAuth = container.id === "auth-actions-toolbar" || container.id === "auth-actions-progress";
     if (state.session) {
       if (headerAuth) {
         renderHeaderUserMenu(container);
+        return;
+      }
+      if (sidebarAuth) {
+        container.hidden = true;
         return;
       }
       container.appendChild(el("button", {
@@ -1900,6 +2040,7 @@
       }));
       return;
     }
+    if (sidebarAuth) container.hidden = false;
     if (headerAuth) state.userMenuOpen = false;
     container.appendChild(el("button", {
       type: "button",
@@ -1957,6 +2098,7 @@
     renderAuthButtons(document.getElementById("auth-actions-progress"));
     applyView();
     renderProgressSidebar();
+    syncWeeklyPlanEmailSwitch();
     if (root.StudyGroupsUi && typeof root.StudyGroupsUi.renderSwitcher === "function") {
       root.StudyGroupsUi.renderSwitcher();
     }
@@ -2059,18 +2201,12 @@
               avatarNode(comment, "avatar-sm"),
               el("strong", { text: comment.nickname || "Study" }),
               el("span", { className: "help-tag", text: courseTagLabel(comment.courseTag) }),
-              comment.edited ? el("span", { className: "edited-label", text: "Edited" }) : null
+              editedLabel(comment)
             ]),
             when ? el("p", { className: "comment-time", text: when }) : null
           ]);
-          if (state.editingCommentId === comment.id) {
-            var area = el("textarea", { className: "comment-input", maxlength: "1000", "data-edit-id": comment.id });
-            area.value = comment.body;
-            card.appendChild(area);
-            card.appendChild(el("div", { className: "comment-actions" }, [
-              el("button", { type: "button", className: "btn btn-primary", "data-platform": "save-edit", "data-id": comment.id, text: "Save" }),
-              el("button", { type: "button", className: "btn btn-ghost", "data-platform": "cancel-edit", text: "Cancel" })
-            ]));
+          if (isEditing("comment", comment.id)) {
+            card.appendChild(editComposer("comment", comment.id, "", comment.body, 1000));
           } else {
             card.appendChild(el("p", { text: comment.body }));
             var actions = el("div", { className: "comment-actions" }, [
@@ -2090,9 +2226,8 @@
                 text: "Reply"
               })
             ]);
-            if (mine) {
-              actions.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-platform": "edit-comment", "data-id": comment.id, text: "Edit" }));
-            }
+            var editAction = ownMessageActions("comment", comment.id, "", mine);
+            if (editAction) actions.appendChild(editAction);
             if (canDeleteShared(comment)) {
               actions.appendChild(el("button", {
                 type: "button",
@@ -2105,14 +2240,22 @@
             card.appendChild(actions);
             (comment.replies || []).forEach(function (reply) {
               var replyWhen = formatWhen(reply.createdAt);
+              var replyMine = state.session && reply.uid === state.session.uid;
               var replyNode = el("div", { className: "comment-reply" }, [
                 el("div", { className: "comment-head" }, [
                   avatarNode(reply, "avatar-sm"),
                   el("strong", { text: reply.nickname || "Study" }),
-                  replyWhen ? el("span", { className: "comment-time", text: replyWhen }) : null
-                ]),
-                el("p", { text: reply.body || reply.text })
+                  replyWhen ? el("span", { className: "comment-time", text: replyWhen }) : null,
+                  editedLabel(reply)
+                ])
               ]);
+              if (isEditing("comment-reply", reply.id)) {
+                replyNode.appendChild(editComposer("comment-reply", reply.id, comment.id, reply.body || reply.text, 1000));
+              } else {
+                replyNode.appendChild(el("p", { text: reply.body || reply.text }));
+                var replyEdit = ownMessageActions("comment-reply", reply.id, comment.id, replyMine);
+                if (replyEdit) replyNode.appendChild(replyEdit);
+              }
               if (canDeleteShared(reply)) {
                 replyNode.appendChild(el("button", {
                   type: "button",
@@ -2250,6 +2393,8 @@
 
     var progressAuth = document.getElementById("auth-actions-progress");
     if (progressAuth) progressAuth.hidden = Boolean(state.session);
+    var toolbarAuth = document.getElementById("auth-actions-toolbar");
+    if (toolbarAuth) toolbarAuth.hidden = Boolean(state.session);
 
     var view = root.CourseApp && typeof root.CourseApp.getProgressView === "function"
       ? root.CourseApp.getProgressView()
@@ -2395,6 +2540,117 @@
     syncBetaTesterSwitch();
   }
 
+  function weeklyPlanEmailToggles() {
+    return Array.prototype.slice.call(document.querySelectorAll("[data-weekly-plan-email-toggle]"));
+  }
+
+  function setWeeklyPlanEmailFeedback(message) {
+    var nodes = [
+      document.getElementById("weekly-plan-email-feedback")
+    ];
+    document.querySelectorAll("[data-weekly-plan-email-feedback]").forEach(function (node) {
+      nodes.push(node);
+    });
+    nodes.forEach(function (node) {
+      if (node) node.textContent = message || "";
+    });
+  }
+
+  function syncWeeklyPlanEmailSwitch() {
+    var on = state.weeklyPlanEmail === true;
+    weeklyPlanEmailToggles().forEach(function (toggle) {
+      toggle.setAttribute("aria-checked", on ? "true" : "false");
+      toggle.disabled = state.weeklyPlanEmailSaving === true;
+    });
+  }
+
+  function weeklyPlanEmailCard(suffix) {
+    var id = "weekly-plan-email-" + (suffix || "card");
+    var labelId = id + "-label";
+    var helpId = id + "-help";
+    var wrap = el("div", { className: "weekly-plan-email card", "data-weekly-plan-email": true });
+    wrap.appendChild(el("div", { className: "weekly-plan-email-copy" }, [
+      el("p", { className: "weekly-plan-email-label", id: labelId, text: "Weekly plan emails" }),
+      el("p", {
+        className: "privacy-note",
+        id: helpId,
+        text: "Get your plan for the week in your inbox every Sunday. Emails start soon."
+      })
+    ]));
+    wrap.appendChild(el("button", {
+      type: "button",
+      className: "beta-switch",
+      id: id + "-toggle",
+      "data-platform": "toggle-weekly-plan-email",
+      "data-weekly-plan-email-toggle": true,
+      role: "switch",
+      "aria-checked": state.weeklyPlanEmail === true ? "true" : "false",
+      "aria-labelledby": labelId,
+      "aria-describedby": helpId
+    }, [
+      el("span", { className: "beta-switch-track", "aria-hidden": "true" }, [
+        el("span", { className: "beta-switch-knob" })
+      ])
+    ]));
+    wrap.appendChild(el("p", {
+      className: "invite-feedback",
+      "data-weekly-plan-email-feedback": true,
+      role: "status",
+      "aria-live": "polite"
+    }));
+    return wrap;
+  }
+
+  async function saveWeeklyPlanEmail(nextValue) {
+    var fb = firebase();
+    var ref = userDocRef();
+    if (!state.session) {
+      setWeeklyPlanEmailFeedback("Sign in with Google to save weekly plan emails.");
+      syncWeeklyPlanEmailSwitch();
+      return false;
+    }
+    if (!state.profileComplete) {
+      setWeeklyPlanEmailFeedback("Save your display name before turning on weekly plan emails.");
+      openProfileDialog(true);
+      syncWeeklyPlanEmailSwitch();
+      return false;
+    }
+    if (!fb || !ref) {
+      setWeeklyPlanEmailFeedback("Weekly plan emails are unavailable right now.");
+      syncWeeklyPlanEmailSwitch();
+      return false;
+    }
+    try {
+      await fb.firestoreMod.updateDoc(ref, {
+        weeklyPlanEmail: nextValue === true,
+        weeklyPlanEmailUpdatedAt: fb.firestoreMod.serverTimestamp()
+      });
+      state.weeklyPlanEmail = nextValue === true;
+      syncWeeklyPlanEmailSwitch();
+      setWeeklyPlanEmailFeedback(nextValue
+        ? "Weekly plan emails are on. Emails start soon."
+        : "Weekly plan emails are off.");
+      return true;
+    } catch (err) {
+      syncWeeklyPlanEmailSwitch();
+      setWeeklyPlanEmailFeedback("Could not save your weekly plan email choice.");
+      return false;
+    }
+  }
+
+  async function toggleWeeklyPlanEmail() {
+    if (state.weeklyPlanEmailSaving) return;
+    var next = !(state.weeklyPlanEmail === true);
+    state.weeklyPlanEmailSaving = true;
+    weeklyPlanEmailToggles().forEach(function (toggle) {
+      toggle.setAttribute("aria-checked", next ? "true" : "false");
+      toggle.disabled = true;
+    });
+    await saveWeeklyPlanEmail(next);
+    state.weeklyPlanEmailSaving = false;
+    syncWeeklyPlanEmailSwitch();
+  }
+
   async function onPlatformClick(event) {
     var menuRoot = document.getElementById("user-menu");
     if (state.userMenuOpen && menuRoot && !menuRoot.contains(event.target)) closeUserMenu(false);
@@ -2435,6 +2691,10 @@
     if (action === "delete-board") deleteBoardMember(target.getAttribute("data-id"));
     if (action === "toggle-beta-tester") {
       toggleBetaTester();
+      return;
+    }
+    if (action === "toggle-weekly-plan-email") {
+      toggleWeeklyPlanEmail();
       return;
     }
     if (action === "sign-google") startGoogleSignIn();
@@ -2541,18 +2801,30 @@
       input.value = "";
       submitComment(body).catch(function () { setStatus("Comment could not be saved."); });
     }
-    if (action === "edit-comment") {
-      state.editingCommentId = target.getAttribute("data-id");
+    if (action === "edit-comment" || action === "start-edit") {
+      startEdit(target.getAttribute("data-kind") || "comment", target.getAttribute("data-id"), target.getAttribute("data-parent") || "");
       renderToolbar();
+      renderHelpBoard();
+    }
+    if (action === "toggle-message-menu") {
+      var menuId = target.getAttribute("data-menu");
+      state.messageMenuId = state.messageMenuId === menuId ? null : menuId;
+      renderToolbar();
+      renderHelpBoard();
     }
     if (action === "cancel-edit") {
-      state.editingCommentId = null;
+      cancelEdit();
       renderToolbar();
+      renderHelpBoard();
     }
     if (action === "save-edit") {
       var id = target.getAttribute("data-id");
+      var kind = target.getAttribute("data-kind") || "comment";
+      var parentId = target.getAttribute("data-parent") || "";
       var area = document.querySelector('textarea[data-edit-id="' + id + '"]');
-      if (area && area.value.trim()) editComment(id, area.value.trim()).catch(function () { setStatus("Could not edit that comment."); });
+      if (area && area.value.trim()) {
+        saveEditedMessage(kind, id, parentId, area.value.trim()).catch(function () { setStatus("Could not edit that message."); });
+      }
     }
     if (action === "delete-comment") {
       deleteComment(target.getAttribute("data-id")).catch(function () { setStatus("Could not delete that comment."); });
@@ -3050,6 +3322,7 @@
     closeProgress: function () { setProgressOpen(false); },
     closeToolbar: function () { setToolbarOpen(false); },
     closeUserMenu: function () { closeUserMenu(false); },
+    weeklyPlanEmailCard: weeklyPlanEmailCard,
     focusCourseDiscussion: focusCourseDiscussion
   };
 })(window);

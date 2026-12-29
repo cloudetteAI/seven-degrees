@@ -12,44 +12,51 @@
   <meta property="og:description" content="Study AI, cloud &amp; tech certs together.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261229e">
-  <script src="js/redirect.js?v=20261229e"></script>
-  <script type="module" src="js/firebase-init.js?v=20261229e"></script>
-  <script src="js/catalog.js?v=20261229e" defer></script>
-  <script src="js/cert-catalog.js?v=20261229e" defer></script>
-  <script src="js/course-genai-leader.js?v=20261229e" defer></script>
-  <script src="js/pace.js?v=20261229e" defer></script>
-  <script src="js/next-milestone.js?v=20261229e" defer></script>
-  <script src="js/pretest.js?v=20261229e" defer></script>
-  <script src="js/groups.js?v=20261229e" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261229e" defer></script>
-  <script src="js/drawer-swipe.js?v=20261229e" defer></script>
-  <script src="js/hub-pages.js?v=20261229e" defer></script>
-  <script src="app.js?v=20261229e" defer></script>
-  <script src="js/platform.js?v=20261229e" defer></script>
-  <script src="js/groups-ui.js?v=20261229e" defer></script>
-  <script src="js/milestone-ui.js?v=20261229e" defer></script>
-  <script src="js/main.js?v=20261229e" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261229g">
+  <script src="js/redirect.js?v=20261229g"></script>
+  <script type="module" src="js/firebase-init.js?v=20261229g"></script>
+  <script src="js/catalog.js?v=20261229g" defer></script>
+  <script src="js/cert-catalog.js?v=20261229g" defer></script>
+  <script src="js/course-genai-leader.js?v=20261229g" defer></script>
+  <script src="js/pace.js?v=20261229g" defer></script>
+  <script src="js/next-milestone.js?v=20261229g" defer></script>
+  <script src="js/pretest.js?v=20261229g" defer></script>
+  <script src="js/groups.js?v=20261229g" defer></script>
+  <script src="js/my-groups.js?v=20261229g" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261229g" defer></script>
+  <script src="js/drawer-swipe.js?v=20261229g" defer></script>
+  <script src="js/sidebar-collapse.js?v=20261229g" defer></script>
+  <script src="js/hub-pages.js?v=20261229g" defer></script>
+  <script src="js/course-official-link.js?v=20261229g" defer></script>
+  <script src="app.js?v=20261229g" defer></script>
+  <script src="js/platform.js?v=20261229g" defer></script>
+  <script src="js/groups-ui.js?v=20261229g" defer></script>
+  <script src="js/milestone-ui.js?v=20261229g" defer></script>
+  <script src="js/main.js?v=20261229g" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
 
   <div class="platform-top">
-    <div class="brand-cluster">
-      <button type="button" class="platform-brand brand-home" data-platform="show-landing" aria-label="7 Degrees: AI Study Groups, beta">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 64 64" focusable="false">
-            <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
-            <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
-            <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
-          </svg>
-        </span>
-        <span class="brand-copy">
-          <strong>7 Degrees: AI Study Groups</strong>
-          <span class="beta-badge" aria-hidden="true">Beta</span>
-        </span>
-      </button>
+    <div class="brand-bar">
+      <div class="brand-cluster">
+        <button type="button" class="platform-brand brand-home" data-platform="show-landing" aria-label="7 Degrees: AI Study Groups, beta">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" focusable="false">
+              <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
+              <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
+              <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>7 Degrees</strong>
+            <span class="brand-subtitle">AI Study Groups</span>
+            <span class="beta-badge" aria-hidden="true">Beta</span>
+          </span>
+        </button>
+      </div>
     </div>
+    <div class="header-controls">
     <div class="group-switcher" id="group-switcher">
       <button type="button" class="group-switcher-toggle" id="group-switcher-toggle" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-expanded="false" aria-controls="group-switcher-menu" aria-label="Study group">
         <span class="group-switcher-icon" aria-hidden="true">
@@ -75,6 +82,7 @@
       <button type="button" class="nav-btn" data-platform="show-groups" data-app-nav="groups">Groups</button>
       <button type="button" class="nav-btn" data-platform="show-manage" data-app-nav="manage" aria-label="Group Management">Manage</button>
     </nav>
+    </div>
   </div>
 
   <div class="hub-chip-bar hub-only" id="hub-chip-bar">
@@ -120,7 +128,7 @@
               <svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16"></path></svg>
             </span>
             <strong>Weekly study plan</strong>
-            <span>Hub turns the official training path into a week-by-week plan you can copy or add to a calendar.</span>
+            <span>Hub turns the official training path into a week-by-week plan you can copy and follow with the group.</span>
           </button>
           <p class="expect-detail" id="expect-detail-plan" hidden>The plan lists the official modules for each week. Group #1 also includes the Google Skills syllabus for Generative AI Leader.</p>
         </article>
@@ -252,7 +260,11 @@
             </div>
           </section>
 
-          <dl class="fact-grid" id="fact-grid"></dl>
+          <section class="course-facts" id="course-facts" aria-labelledby="course-facts-title">
+            <h2 class="sr-only" id="course-facts-title">Course details</h2>
+            <div class="course-facts-official" id="course-facts-official"></div>
+            <dl class="fact-grid" id="fact-grid"></dl>
+          </section>
           <div class="callout" id="naming-callout"></div>
 
           <section class="card pace-card" id="pace-panel-hub" data-pace-root aria-labelledby="pace-title-hub">
@@ -266,10 +278,18 @@
             <div class="plan-export">
               <div class="invite-actions">
                 <button type="button" class="btn btn-ghost" data-pace-action="copy-plan">Copy plan</button>
-                <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
-                <button type="button" class="btn btn-ghost" data-pace-action="download-ics">Add to calendar</button>
+              </div>
+              <div class="weekly-plan-email" data-weekly-plan-email>
+                <div class="weekly-plan-email-copy">
+                  <p class="weekly-plan-email-label" id="weekly-plan-email-label">Weekly plan emails</p>
+                  <p class="privacy-note" id="weekly-plan-email-help">Get your plan for the week in your inbox every Sunday. Emails start soon.</p>
+                </div>
+                <button type="button" class="beta-switch" id="weekly-plan-email-toggle" data-platform="toggle-weekly-plan-email" data-weekly-plan-email-toggle role="switch" aria-checked="false" aria-labelledby="weekly-plan-email-label" aria-describedby="weekly-plan-email-help">
+                  <span class="beta-switch-track" aria-hidden="true"><span class="beta-switch-knob"></span></span>
+                </button>
               </div>
               <p class="invite-feedback" data-pace-feedback role="status" aria-live="polite"></p>
+              <p class="invite-feedback" id="weekly-plan-email-feedback" role="status" aria-live="polite"></p>
             </div>
           </section>
 
@@ -297,8 +317,6 @@
               <p class="section-copy" data-commit-done-copy>Your study plan is ready. Open the email button if you want to send it from your mail app.</p>
               <div class="commit-actions">
                 <a class="btn btn-primary" data-commit-mailto href="mailto:">Open study plan email</a>
-                <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
-                <button type="button" class="btn btn-ghost" data-pace-action="download-ics">Add to calendar</button>
                 <button type="button" class="btn btn-ghost" data-commit-action="leave" data-commit-leave hidden>Leave group</button>
               </div>
             </div>
@@ -386,6 +404,15 @@
               <h2 class="section-title">Weekly plan</h2>
               <p class="section-copy">Follow the week-by-week Google Skills plan for your pace.</p>
             </div>
+          </div>
+          <div class="weekly-plan-email card" data-weekly-plan-email>
+            <div class="weekly-plan-email-copy">
+              <p class="weekly-plan-email-label" id="weekly-plan-email-plan-label">Weekly plan emails</p>
+              <p class="privacy-note" id="weekly-plan-email-plan-help">Get your plan for the week in your inbox every Sunday. Emails start soon.</p>
+            </div>
+            <button type="button" class="beta-switch" id="weekly-plan-email-plan-toggle" data-platform="toggle-weekly-plan-email" data-weekly-plan-email-toggle role="switch" aria-checked="false" aria-labelledby="weekly-plan-email-plan-label" aria-describedby="weekly-plan-email-plan-help">
+              <span class="beta-switch-track" aria-hidden="true"><span class="beta-switch-knob"></span></span>
+            </button>
           </div>
           <div class="seg" id="week-tabs" role="tablist" aria-label="Study weeks"></div>
           <div id="week-panel"></div>
@@ -508,9 +535,24 @@
     </div>
 
     <aside class="study-toolbar" id="study-toolbar" aria-label="Study group toolbar">
+      <div class="sidebar-rail" id="study-toolbar-rail">
+        <button type="button" class="sidebar-rail-btn" id="toolbar-expand-toggle" data-sidebar-collapse="right" aria-expanded="false" aria-controls="study-toolbar-body" aria-label="Expand This week" title="Expand This week" hidden>
+          <span class="sidebar-rail-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16"></path></svg>
+          </span>
+          <span class="sidebar-rail-label">This week</span>
+          <span class="sidebar-rail-chevron" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false"><path d="M14.5 6.5 9 12l5.5 5.5"></path></svg>
+          </span>
+        </button>
+      </div>
+      <div class="sidebar-body" id="study-toolbar-body">
       <div class="drawer-handle drawer-handle-right" aria-hidden="true"></div>
       <p class="drawer-swipe-hint">Swipe right to close</p>
       <div class="toolbar-head">
+        <button type="button" class="sidebar-collapse-toggle sidebar-collapse-toggle-right" id="toolbar-collapse-toggle" data-sidebar-collapse="right" aria-expanded="true" aria-controls="study-toolbar-body" aria-label="Collapse This week" title="Collapse This week" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 6.5 15 12l-5.5 5.5"></path></svg>
+        </button>
         <div>
           <h2>This week</h2>
         </div>
@@ -544,16 +586,32 @@
           <button type="button" class="btn btn-primary" data-platform="post-comment">Post comment</button>
         </div>
       </section>
+      </div>
     </aside>
   </div>
 
   <aside class="progress-sidebar hub-only" id="progress-sidebar" aria-label="Personal progress">
+    <div class="sidebar-rail" id="progress-sidebar-rail">
+      <button type="button" class="sidebar-rail-btn" id="progress-expand-toggle" data-sidebar-collapse="left" aria-expanded="false" aria-controls="progress-sidebar-body" aria-label="Expand Personal progress" title="Expand Personal progress" hidden>
+        <span class="sidebar-rail-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="M5 19V9"></path><path d="M12 19V5"></path><path d="M19 19v-7"></path></svg>
+        </span>
+        <span class="sidebar-rail-label">Progress</span>
+        <span class="sidebar-rail-chevron" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><path d="M9.5 6.5 15 12l-5.5 5.5"></path></svg>
+        </span>
+      </button>
+    </div>
+    <div class="sidebar-body" id="progress-sidebar-body">
     <div class="drawer-handle drawer-handle-left" aria-hidden="true"></div>
     <p class="drawer-swipe-hint">Swipe left to close</p>
     <div class="toolbar-head">
       <div>
         <h2>Personal progress</h2>
       </div>
+      <button type="button" class="sidebar-collapse-toggle sidebar-collapse-toggle-left" id="progress-collapse-toggle" data-sidebar-collapse="left" aria-expanded="true" aria-controls="progress-sidebar-body" aria-label="Collapse Personal progress" title="Collapse Personal progress" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6.5 9 12l5.5 5.5"></path></svg>
+      </button>
       <button type="button" class="btn btn-ghost progress-close" data-platform="close-progress">Close</button>
     </div>
     <div class="progress-identity" id="progress-identity"></div>
@@ -579,6 +637,7 @@
     </dl>
     <h3>Courses</h3>
     <div class="sidebar-course-list" id="sidebar-course-list"></div>
+    </div>
   </aside>
 
   <div class="toolbar-backdrop hub-only" id="toolbar-backdrop" data-platform="close-toolbar" hidden></div>

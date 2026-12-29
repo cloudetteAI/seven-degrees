@@ -2,6 +2,18 @@
 
 Security comes first, then efficiency, then keeping stored data at a low classification.
 
+## Weekly plan emails
+
+The Hub stores only `weeklyPlanEmail` (bool, default off) and `weeklyPlanEmailUpdatedAt` on the owner's `users/{uid}` doc. The Google sign-in email stays in Firebase Authentication and is not copied onto the user doc. The web client does not send mail, and this Spark project has no mail backend yet. The switch helper text says emails start soon.
+
+## Host chat post emails
+
+Group hosts can turn on `chatPostEmail` on their own `users/{uid}/memberships/{groupId}` doc. The switch is on by default when the field is missing. Only that host can read or write the field. The web client does not send mail, and this Spark project has no Cloud Functions. An outside scheduled job may send the host a notification email with the group name, the number of new Chat Room posts, and a link back to the chat. The message text and poster names are not included. Hosts can turn the switch off. Chat Room posts and replies store a server `createdAt`, and new posts also store `groupId`, so that job can query messages since time T for one group.
+
+## Edited messages
+
+Authors can edit only their own Chat Room posts, Chat Room replies, week comments, and comment replies. Rules allow an update only when the author matches `request.auth.uid`, and only the `text` field plus `editedAt` equal to `request.time`. `uid`, `createdAt`, and the other fields stay locked. Super Admins do not get a silent edit path. The app keeps no edit history. `editedAt` is stored so a time-based moderation check can catch edits as well as new posts. The same length limits used on create apply to edits.
+
 ## Super Admin grants
 
 `isSuperAdmin()` is true only when `moderators/{uid}` exists and `role == 'superAdmin'`. A legacy grant with `moderator: true` is still accepted so the current owner keeps access. Clients can read only their own grant document and can never list or write `moderators/`.

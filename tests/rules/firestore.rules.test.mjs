@@ -305,6 +305,37 @@ describe("users/{uid}", () => {
     }));
   });
 
+  it("lets only the owner save a weekly plan email boolean", async () => {
+    const db = dbFor("owner");
+    await assertSucceeds(setDoc(doc(db, "users", UIDS.owner), userDoc({
+      nickname: "Owner",
+      weeklyPlanEmail: false,
+      weeklyPlanEmailUpdatedAt: serverTimestamp()
+    })));
+    await assertSucceeds(updateDoc(doc(db, "users", UIDS.owner), {
+      weeklyPlanEmail: true,
+      weeklyPlanEmailUpdatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(db, "users", UIDS.owner), {
+      weeklyPlanEmail: "yes",
+      weeklyPlanEmailUpdatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(db, "users", UIDS.owner), {
+      weeklyPlanEmail: true,
+      weeklyPlanEmailUpdatedAt: new Date("2020-01-01T00:00:00Z")
+    }));
+    await assertFails(updateDoc(doc(db, "users", UIDS.owner), {
+      weeklyPlanEmail: false
+    }));
+    await assertFails(updateDoc(doc(dbFor("other"), "users", UIDS.owner), {
+      weeklyPlanEmail: true,
+      weeklyPlanEmailUpdatedAt: serverTimestamp()
+    }));
+    await assertFails(getDoc(doc(dbFor("other"), "users", UIDS.owner)));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.owner)));
+    await assertSucceeds(getDoc(doc(db, "users", UIDS.owner)));
+  });
+
   it("lets nobody list the users collection", async () => {
     await assertFails(getDocs(collection(dbFor("owner"), "users")));
     await assertFails(getDocs(collection(dbFor("other"), "users")));
@@ -479,7 +510,8 @@ describe("course collections", () => {
       text: "Studying tonight"
     })));
     await assertSucceeds(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-other"), postFields(UIDS.other, {
-      text: "Where is the quiz?"
+      text: "Where is the quiz?",
+      groupId: GROUP
     })));
     await assertSucceeds(setDoc(doc(db, "courses", COURSE, "board", UIDS.other), {
       uid: UIDS.other,
@@ -500,6 +532,7 @@ describe("course collections", () => {
     })));
     await assertFails(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-email"), postFields(UIDS.other, {
       text: "leak",
+      groupId: GROUP,
       email: "other-1@example.test"
     })));
     await assertFails(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "checkins", UIDS.other), postFields(UIDS.other, {
@@ -737,5 +770,159 @@ describe("users/{uid}/certs", () => {
     }));
     await assertSucceeds(deleteDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "aws-aip")));
     await assertFails(deleteDoc(doc(dbFor("other"), "users", UIDS.member, "certs", "genai-leader")));
+  });
+});
+
+describe("author message edits and chat timestamps", () => {
+  it("lets only the author edit text and editedAt on comments, replies, and chat posts", async () => {
+    const owner = dbFor("owner");
+    await assertSucceeds(setDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), postFields(UIDS.owner, {
+      text: "Original comment"
+    })));
+    await assertSucceeds(updateDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), {
+      text: "Edited comment",
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), {
+      text: "Hijacked",
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), {
+      text: "Changed author",
+      uid: UIDS.other,
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), {
+      text: "Changed time",
+      createdAt: serverTimestamp(),
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), {
+      text: "Missing editedAt"
+    }));
+    await assertFails(updateDoc(doc(dbFor("admin"), "courses", COURSE, "weeks", WEEK, "comments", "comment-edit"), {
+      text: "Admin silent edit",
+      editedAt: serverTimestamp()
+    }));
+
+    await assertSucceeds(setDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit", "replies", "reply-edit"), postFields(UIDS.owner, {
+      text: "Original reply"
+    })));
+    await assertSucceeds(updateDoc(doc(owner, "courses", COURSE, "weeks", WEEK, "comments", "comment-edit", "replies", "reply-edit"), {
+      text: "Edited reply",
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "comments", "comment-edit", "replies", "reply-edit"), {
+      text: "Nope",
+      editedAt: serverTimestamp()
+    }));
+
+    await assertSucceeds(setDoc(doc(owner, "courses", COURSE, "helpBoard", "q-edit"), postFields(UIDS.owner, {
+      text: "Original question",
+      groupId: GROUP
+    })));
+    await assertSucceeds(updateDoc(doc(owner, "courses", COURSE, "helpBoard", "q-edit"), {
+      text: "Edited question",
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(dbFor("other"), "courses", COURSE, "helpBoard", "q-edit"), {
+      text: "Nope",
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(owner, "courses", COURSE, "helpBoard", "q-edit"), {
+      groupId: "other-group",
+      editedAt: serverTimestamp()
+    }));
+
+    await assertSucceeds(setDoc(doc(owner, "courses", COURSE, "helpBoard", "q-edit", "replies", "help-reply-edit"), postFields(UIDS.owner, {
+      text: "Original chat reply",
+      groupId: GROUP
+    })));
+    await assertSucceeds(updateDoc(doc(owner, "courses", COURSE, "helpBoard", "q-edit", "replies", "help-reply-edit"), {
+      text: "Edited chat reply",
+      editedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(doc(dbFor("other"), "courses", COURSE, "helpBoard", "q-edit", "replies", "help-reply-edit"), {
+      text: "Nope",
+      editedAt: serverTimestamp()
+    }));
+  });
+
+  it("requires a server createdAt and groupId on new Chat Room posts", async () => {
+    const db = dbFor("other");
+    await assertFails(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-no-group"), postFields(UIDS.other, {
+      text: "Missing group"
+    })));
+    await assertFails(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-client-time"), postFields(UIDS.other, {
+      text: "Client time",
+      groupId: GROUP,
+      createdAt: new Date("2020-01-01T00:00:00Z")
+    })));
+    await assertFails(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "comments", "comment-client-time"), postFields(UIDS.other, {
+      text: "Client time",
+      createdAt: new Date("2020-01-01T00:00:00Z")
+    })));
+    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-stamped"), postFields(UIDS.other, {
+      text: "Server time",
+      groupId: GROUP
+    })));
+  });
+});
+
+describe("host chatPostEmail", () => {
+  it("lets only the host save chatPostEmail on their own membership", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "users", UIDS.host, "memberships", GROUP), {
+        groupId: GROUP,
+        courseId: "genai-leader",
+        pace: "2-week",
+        role: "host",
+        status: "active",
+        enrolledAt: new Date(),
+        schemaVersion: 2
+      });
+    });
+    const hostDb = dbFor("host");
+    const hostMembership = doc(hostDb, "users", UIDS.host, "memberships", GROUP);
+    const existing = {
+      groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "2-week",
+      role: "host",
+      status: "active",
+      schemaVersion: 2
+    };
+    await assertSucceeds(setDoc(hostMembership, {
+      ...existing,
+      enrolledAt: (await getDoc(hostMembership)).data().enrolledAt,
+      chatPostEmail: false
+    }));
+    await assertSucceeds(setDoc(hostMembership, {
+      ...existing,
+      enrolledAt: (await getDoc(hostMembership)).data().enrolledAt,
+      chatPostEmail: true
+    }));
+    await assertFails(setDoc(hostMembership, {
+      ...existing,
+      enrolledAt: (await getDoc(hostMembership)).data().enrolledAt,
+      chatPostEmail: "yes"
+    }));
+    await assertFails(setDoc(doc(dbFor("member"), "users", UIDS.member, "memberships", GROUP), {
+      groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "4-week",
+      role: "member",
+      status: "active",
+      enrolledAt: (await getDoc(doc(dbFor("member"), "users", UIDS.member, "memberships", GROUP))).data().enrolledAt,
+      schemaVersion: 2,
+      chatPostEmail: true
+    }));
+    await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.host, "memberships", GROUP), {
+      ...existing,
+      enrolledAt: serverTimestamp(),
+      chatPostEmail: false
+    }));
+    await assertFails(getDoc(doc(dbFor("member"), "users", UIDS.host, "memberships", GROUP)));
+    await assertSucceeds(getDoc(hostMembership));
   });
 });

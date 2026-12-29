@@ -47,14 +47,13 @@ describe("Preset certification catalog and group plans", () => {
     });
     assert.equal(plan.pace.days, 90);
     assert.equal(plan.weeks.length, 12);
-    assert.equal(plan.calendarWeeks.length, 12);
     assert.equal(plan.weeks[0].label, "Week 1");
     assert.equal(plan.weeks[11].label, "Week 12");
     assert.match(CertCatalog.planText(plan), /90-Day Pace/);
     assert.match(CertCatalog.planText(plan), /async-only/);
   });
 
-  it("includes biweekly Sunday calls in ICS only when the host opted in", () => {
+  it("lists biweekly Sunday call dates only when the host opted in", () => {
     const { CertCatalog } = loadGroupsRuntime();
     const optedIn = CertCatalog.buildStudyPlan({
       certId: "genai-leader",
@@ -71,14 +70,9 @@ describe("Preset certification catalog and group plans", () => {
       hostVideoCall: false,
       groupName: "Group One"
     });
-    const icsIn = CertCatalog.planIcs(optedIn);
-    const icsOut = CertCatalog.planIcs(optedOut);
     assert.ok(optedIn.callDates.length >= 2);
     assert.equal(optedOut.callDates.length, 0);
-    assert.match(icsIn, /Sunday video call/);
-    assert.doesNotMatch(icsOut, /Sunday video call/);
-    assert.match(icsIn, /BEGIN:VCALENDAR/);
-    assert.equal(icsIn.includes("Week 1"), true);
+    assert.equal(typeof CertCatalog.planIcs, "undefined");
   });
 
   it("accepts only https Zoom, Meet, or Teams meeting URLs", () => {
