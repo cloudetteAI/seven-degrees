@@ -29,10 +29,10 @@ describe("GitHub Pages redirect", () => {
   it("loads as the first external script on both pages with no inline redirect", () => {
     const indexHtml = read("index.html");
     const privacyHtml = read("privacy.html");
-    assert.equal(firstScriptSrc(indexHtml), "js/redirect.js?v=20261229a");
-    assert.equal(firstScriptSrc(privacyHtml), "js/redirect.js?v=20261229a");
-    assert.match(indexHtml, /<script src="js\/redirect\.js\?v=20261229a"><\/script>/);
-    assert.match(privacyHtml, /<script src="js\/redirect\.js\?v=20261229a"><\/script>/);
+    assert.equal(firstScriptSrc(indexHtml), "js/redirect.js?v=20261229b");
+    assert.equal(firstScriptSrc(privacyHtml), "js/redirect.js?v=20261229b");
+    assert.match(indexHtml, /<script src="js\/redirect\.js\?v=20261229b"><\/script>/);
+    assert.match(privacyHtml, /<script src="js\/redirect\.js\?v=20261229b"><\/script>/);
     assert.doesNotMatch(indexHtml, /<script(?![^>]*\bsrc=)[^>]*>[\s\S]*location\.(replace|href)/i);
     assert.doesNotMatch(privacyHtml, /<script(?![^>]*\bsrc=)[^>]*>[\s\S]*location\.(replace|href)/i);
     assert.match(indexHtml, /script-src 'self'/);

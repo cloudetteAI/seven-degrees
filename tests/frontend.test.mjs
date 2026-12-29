@@ -24,6 +24,11 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(platform, /Study AI, cloud & tech certs together/);
     assert.match(platform, /Six degrees separate us\. The seventh is the one where we learn together\./);
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
+    assert.match(html, /id="next-milestone"/);
+    assert.match(html, /id="cert-sheet"/);
+    assert.match(read("js/milestone-ui.js"), /Your Next Milestone/);
+    assert.match(read("js/next-milestone.js"), /Sign in to see your next milestone/);
+    assert.match(read("js/next-milestone.js"), /Your next milestone: join a group/);
     assert.match(html, /Study Group Practice Pre-Test/);
     assert.match(html, /Study Zoom/);
     assert.doesNotMatch(html + platform + read("js/pace.js") + read("js/course-genai-leader.js") + read("app.js"), /Women &amp; Wine|Women & Wine|Study Queens|AI Study Queens|Study Zoom Zoom/);
@@ -106,6 +111,8 @@ describe("7 Degrees Firebase frontend", () => {
       "js/cert-catalog.js",
       "js/groups.js",
       "js/groups-ui.js",
+      "js/next-milestone.js",
+      "js/milestone-ui.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
@@ -248,8 +255,10 @@ describe("7 Degrees Firebase frontend", () => {
     assert.doesNotMatch(html, /21-second|15-second|21s|compact intro|welcome video card|Q&amp;A board/);
     const hubStart = html.indexOf('id="hub-shell"');
     const videoIndex = html.indexOf("<video");
-    const heroIndex = html.indexOf('<header class="hero">');
-    assert.ok(hubStart >= 0 && videoIndex > hubStart && videoIndex < heroIndex);
+    const heroIndex = html.indexOf('<header class="hero hero-compact">');
+    const milestoneIndex = html.indexOf('id="next-milestone"');
+    assert.ok(milestoneIndex >= 0 && heroIndex > milestoneIndex);
+    assert.ok(hubStart >= 0 && heroIndex > hubStart && videoIndex > heroIndex);
     assert.doesNotMatch(html, /assets\/honey-cyborg-learning\.jpg/);
     assert.match(html, /id="cyborg-photo-input"/);
     assert.match(html, /accept="image\/\*"/);
@@ -298,11 +307,13 @@ describe("7 Degrees Firebase frontend", () => {
       "js/firebase-init.js",
       "js/redirect.js",
       "js/pace.js",
+      "js/next-milestone.js",
       "js/pretest.js",
       "js/catalog.js",
       "js/cert-catalog.js",
       "js/groups.js",
       "js/groups-ui.js",
+      "js/milestone-ui.js",
       "js/admin.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
@@ -320,21 +331,23 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261229a",
-      "js/redirect.js?v=20261229a",
-      "js/firebase-init.js?v=20261229a",
-      "js/cyborg-avatar.js?v=20261229a",
-      "js/drawer-swipe.js?v=20261229a",
-      "js/hub-pages.js?v=20261229a",
-      "js/cert-catalog.js?v=20261229a",
-      "js/groups.js?v=20261229a",
-      "js/groups-ui.js?v=20261229a",
-      "app.js?v=20261229a"
+      "styles.css?v=20261229b",
+      "js/redirect.js?v=20261229b",
+      "js/firebase-init.js?v=20261229b",
+      "js/cyborg-avatar.js?v=20261229b",
+      "js/drawer-swipe.js?v=20261229b",
+      "js/hub-pages.js?v=20261229b",
+      "js/cert-catalog.js?v=20261229b",
+      "js/groups.js?v=20261229b",
+      "js/groups-ui.js?v=20261229b",
+      "js/next-milestone.js?v=20261229b",
+      "js/milestone-ui.js?v=20261229b",
+      "app.js?v=20261229b"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261229a/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261229a/);
+    assert.match(privacy, /styles\.css\?v=20261229b/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229b/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );

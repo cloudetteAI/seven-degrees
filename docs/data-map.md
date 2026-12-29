@@ -42,7 +42,14 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | users/{uid}/memberships/{groupId} | status | no | Low | owner only | owner | always `active` while enrolled | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | enrolledAt | yes | Low | owner only | owner | enrollment time | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | schemaVersion | no | Low | owner only | owner | membership document version, currently 2 | until the membership is deleted | no, until Phase 2 delete-account |
+| users/{uid}/memberships/{groupId} | finishStage | no | Low | owner only | owner | finish-line step: `test`, `cert`, or `next` | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/memberships/{groupId} | joinedAt | yes | Low | owner only | owner | legacy join time on older memberships | until lazy migration rewrites the membership | no, until Phase 2 delete-account |
+| users/{uid}/certs/{certId} | certId | no | Low | any signed-in user | owner | preset certification id | until the owner deletes the badge | no, until Phase 2 delete-account |
+| users/{uid}/certs/{certId} | title | no | Low | any signed-in user | owner | certificate title shown on the gold badge | until the owner deletes the badge | no, until Phase 2 delete-account |
+| users/{uid}/certs/{certId} | verifyUrl | no | Low | any signed-in user | owner | public https verify link on an allowlisted badge host | until the owner deletes the badge | no, until Phase 2 delete-account |
+| users/{uid}/certs/{certId} | earnedOn | no | Low | any signed-in user | owner | date the certificate was earned | until the owner deletes the badge | no, until Phase 2 delete-account |
+| users/{uid}/certs/{certId} | addedAt | no | Low | any signed-in user | owner | time the badge was saved | until the owner deletes the badge | no, until Phase 2 delete-account |
+| users/{uid}/certs/{certId} | schemaVersion | no | Low | any signed-in user | owner | badge document version, currently 1 | until the owner deletes the badge | no, until Phase 2 delete-account |
 | users/{uid}/private/hosting | activeCount | yes | Low | owner only | owner; Super Admin may write a lower count when archiving | hosted group count | until the hosting doc is deleted | no, until Phase 2 delete-account |
 | users/{uid}/private/hosting | groupIds | yes | Low | owner only | owner; Super Admin may rewrite when archiving | hosted group ids | until the hosting doc is deleted | no, until Phase 2 delete-account |
 | moderators/{uid} | role | no | Low | that signed-in uid only | no client writes | Super Admin grant, value `superAdmin` | until an admin deletes the grant | no |

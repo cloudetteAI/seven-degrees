@@ -324,6 +324,7 @@
   }
 
   function renderFacts() {
+    if (!els.factGrid || !els.naming) return;
     clear(els.factGrid);
     data.exam.facts.forEach(function (fact) {
       els.factGrid.appendChild(el("div", { className: "fact-card" }, [

@@ -19,8 +19,13 @@ service cloud.firestore {
     //
     // users/{userId}/memberships/{groupId}
     //   groupId, courseId, pace, role, status, enrolledAt, schemaVersion
+    //   optional finishStage: test | cert | next
     //   Legacy docs may still have joinedAt instead of enrolledAt.
     //   NEVER email or names
+    //
+    // users/{userId}/certs/{certId}
+    //   certId, title, verifyUrl, earnedOn, addedAt, schemaVersion
+    //   Public badge verify links only. No uploads.
     //
     // courses/{courseId}/weeks/{weekId}/checkins/{docId}
     //   uid, nickname, avatar, accentColor, note, createdAt
@@ -443,19 +448,64 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp;
     }
 
+    function validFinishStage() {
+      return !('finishStage' in request.resource.data)
+        || request.resource.data.finishStage in ['test', 'cert', 'next'];
+    }
+
+    function validMembershipEnrolledAt() {
+      return request.resource.data.enrolledAt == request.time
+        || (
+          resource != null
+          && resource.data.enrolledAt == request.resource.data.enrolledAt
+        );
+    }
+
     function isValidMembership(groupId) {
-      return request.resource.data.keys().hasOnly(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion'])
+      return request.resource.data.keys().hasOnly(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion', 'finishStage'])
         && request.resource.data.keys().hasAll(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion'])
         && request.resource.data.groupId == groupId
         && validCertId(request.resource.data.courseId)
         && validGroupPace(request.resource.data.pace)
         && request.resource.data.role in ['host', 'member']
         && request.resource.data.status == 'active'
-        && request.resource.data.enrolledAt == request.time
+        && validMembershipEnrolledAt()
         && request.resource.data.schemaVersion == 2
+        && validFinishStage()
         && !('email' in request.resource.data)
         && !('nickname' in request.resource.data)
         && !('name' in request.resource.data);
+    }
+
+    function validVerifyUrl(value) {
+      return value is string
+        && value.size() >= 16
+        && value.size() <= 400
+        && value.matches('^https://(credly\\.com|www\\.credly\\.com|cloudskillsboost\\.google|www\\.cloudskillsboost\\.google|learn\\.microsoft\\.com|aws\\.amazon\\.com|www\\.credential\\.net|verify\\.skilljar\\.com)/[^\\s]+$');
+    }
+
+    function isValidCertBadge(certId) {
+      return request.resource.data.keys().hasOnly(['certId', 'title', 'verifyUrl', 'earnedOn', 'addedAt', 'schemaVersion'])
+        && request.resource.data.keys().hasAll(['certId', 'title', 'verifyUrl', 'earnedOn', 'addedAt', 'schemaVersion'])
+        && request.resource.data.certId == certId
+        && validCertId(request.resource.data.certId)
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 80
+        && validVerifyUrl(request.resource.data.verifyUrl)
+        && request.resource.data.earnedOn is string
+        && request.resource.data.earnedOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (
+          request.resource.data.addedAt == request.time
+          || (
+            resource != null
+            && resource.data.addedAt == request.resource.data.addedAt
+          )
+        )
+        && request.resource.data.schemaVersion == 1
+        && !('email' in request.resource.data)
+        && !('legalName' in request.resource.data)
+        && !('photoURL' in request.resource.data);
     }
 
     function isValidCheckin() {
@@ -569,6 +619,17 @@ service cloud.firestore {
         allow delete: if (signedIn() && request.auth.uid == userId)
           || isSuperAdmin()
           || isGroupHost(groupId);
+      }
+
+      match /certs/{certId} {
+        allow read: if signedIn();
+        allow create: if verifiedEmail()
+          && request.auth.uid == userId
+          && isValidCertBadge(certId);
+        allow update: if verifiedEmail()
+          && request.auth.uid == userId
+          && isValidCertBadge(certId);
+        allow delete: if signedIn() && request.auth.uid == userId;
       }
 
       match /private/{docId} {

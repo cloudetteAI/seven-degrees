@@ -62,6 +62,25 @@
     Specialty: ["6-week", "8-week", "12-week"]
   };
 
+  var EXAM_URLS = {
+    "genai-leader": "https://cloud.google.com/learn/certification/generative-ai-leader",
+    "gcp-ace": "https://cloud.google.com/learn/certification/cloud-engineer",
+    "gcp-pcse": "https://cloud.google.com/learn/certification/cloud-security-engineer",
+    "aws-aip": "https://aws.amazon.com/certification/certified-ai-practitioner/",
+    "aws-saa": "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+    "aws-scs": "https://aws.amazon.com/certification/certified-security-specialty/",
+    "azure-ai900": "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-fundamentals/",
+    "azure-ai102": "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-engineer/",
+    "azure-az500": "https://learn.microsoft.com/en-us/credentials/certifications/azure-security-engineer/",
+    "anthropic-claude-101": "https://academy.claude.com/courses",
+    "anthropic-api-mcp": "https://academy.claude.com/courses",
+    "openai-apply-ai": "https://academy.openai.com/",
+    "openai-build-ai": "https://academy.openai.com/",
+    "xai-agents-foundations": "https://learn.grok.com/catalog",
+    "hf-agents": "https://huggingface.co/learn/agents-course",
+    "hf-mcp": "https://huggingface.co/learn/mcp-course"
+  };
+
   var CERTS = [
     cert("genai-leader", "google-cloud", "Generative AI Leader", "Foundational", "Google Cloud generative AI strategy, responsible use, and Google Cloud AI products."),
     cert("gcp-ace", "google-cloud", "Associate Cloud Engineer", "Associate", "Deploy, monitor, and operate workloads on Google Cloud."),
@@ -92,7 +111,8 @@
       summary: summary,
       paces: (LEVEL_PACES[level] || LEVEL_PACES.Foundational).slice(),
       platformName: provider ? provider.platformName : "",
-      platformUrl: provider ? provider.platformUrl : ""
+      platformUrl: provider ? provider.platformUrl : "",
+      examUrl: EXAM_URLS[id] || (provider ? provider.platformUrl : "")
     };
   }
 
