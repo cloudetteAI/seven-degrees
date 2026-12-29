@@ -12,24 +12,24 @@
   <meta property="og:description" content="Study AI, cloud &amp; tech certs together.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261229c">
-  <script src="js/redirect.js?v=20261229c"></script>
-  <script type="module" src="js/firebase-init.js?v=20261229c"></script>
-  <script src="js/catalog.js?v=20261229c" defer></script>
-  <script src="js/cert-catalog.js?v=20261229c" defer></script>
-  <script src="js/course-genai-leader.js?v=20261229c" defer></script>
-  <script src="js/pace.js?v=20261229c" defer></script>
-  <script src="js/next-milestone.js?v=20261229c" defer></script>
-  <script src="js/pretest.js?v=20261229c" defer></script>
-  <script src="js/groups.js?v=20261229c" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261229c" defer></script>
-  <script src="js/drawer-swipe.js?v=20261229c" defer></script>
-  <script src="js/hub-pages.js?v=20261229c" defer></script>
-  <script src="app.js?v=20261229c" defer></script>
-  <script src="js/platform.js?v=20261229c" defer></script>
-  <script src="js/groups-ui.js?v=20261229c" defer></script>
-  <script src="js/milestone-ui.js?v=20261229c" defer></script>
-  <script src="js/main.js?v=20261229c" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261229e">
+  <script src="js/redirect.js?v=20261229e"></script>
+  <script type="module" src="js/firebase-init.js?v=20261229e"></script>
+  <script src="js/catalog.js?v=20261229e" defer></script>
+  <script src="js/cert-catalog.js?v=20261229e" defer></script>
+  <script src="js/course-genai-leader.js?v=20261229e" defer></script>
+  <script src="js/pace.js?v=20261229e" defer></script>
+  <script src="js/next-milestone.js?v=20261229e" defer></script>
+  <script src="js/pretest.js?v=20261229e" defer></script>
+  <script src="js/groups.js?v=20261229e" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261229e" defer></script>
+  <script src="js/drawer-swipe.js?v=20261229e" defer></script>
+  <script src="js/hub-pages.js?v=20261229e" defer></script>
+  <script src="app.js?v=20261229e" defer></script>
+  <script src="js/platform.js?v=20261229e" defer></script>
+  <script src="js/groups-ui.js?v=20261229e" defer></script>
+  <script src="js/milestone-ui.js?v=20261229e" defer></script>
+  <script src="js/main.js?v=20261229e" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
@@ -77,18 +77,22 @@
     </nav>
   </div>
 
-  <nav class="hub-nav hub-only" id="hub-nav" aria-label="Hub sections"></nav>
+  <div class="hub-chip-bar hub-only" id="hub-chip-bar">
+    <div class="hub-tool-chips" id="hub-tool-chips"></div>
+    <nav class="hub-nav hub-only" id="hub-nav" aria-label="Hub sections"></nav>
+  </div>
+  <h2 class="hub-view-title hub-only" id="hub-view-title">Overview</h2>
 
   <section class="landing-view" id="landing-view" aria-labelledby="landing-title">
     <div class="landing-hero">
-      <p class="eyebrow">Free community study groups</p>
+      <p class="eyebrow">Community study groups</p>
       <h1 id="landing-title">7 Degrees: AI Study Groups</h1>
       <p class="landing-tagline">Study AI, cloud &amp; tech certs together.</p>
       <div class="why-degrees">
         <button type="button" class="why-degrees-chip" id="why-degrees-toggle" data-why-degrees aria-expanded="false" aria-controls="why-degrees-copy">Why 7 Degrees?</button>
         <p class="why-degrees-copy" id="why-degrees-copy" hidden>Six degrees separate us. The seventh is the one where we learn together.</p>
       </div>
-      <p class="hero-lead">7 Degrees is a free place to join small study groups for cloud and AI certifications. Groups follow a preset catalog built from free official training on Google Cloud Skills Boost, AWS Skill Builder, Microsoft Learn, Claude Academy, OpenAI Academy, Grok University, and Hugging Face Learn. Harder certifications can run up to 90 days.</p>
+      <p class="hero-lead">7 Degrees is a place to join small study groups for cloud and AI certifications. Groups follow a preset catalog built from free official training on Google Cloud Skills Boost, AWS Skill Builder, Microsoft Learn, Claude Academy, OpenAI Academy, Grok University, and Hugging Face Learn. Harder certifications can run up to 90 days.</p>
       <div class="landing-hero-actions">
         <button type="button" class="btn btn-primary" data-home-scroll="home-explore">Explore open groups</button>
         <button type="button" class="btn btn-ghost" data-groups-action="show-tab" data-tab="create">Create a group</button>
@@ -203,6 +207,8 @@
     </div>
   </section>
 
+  <section class="next-milestone hub-only" id="next-milestone" aria-labelledby="milestone-title" hidden></section>
+
   <div class="hub-context hub-only" id="hub-context">
     <div>
       <p class="section-kicker">Studying now</p>
@@ -210,8 +216,6 @@
     </div>
     <button type="button" class="btn btn-ghost hub-switch-group" id="hub-switch-group" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-controls="group-switcher-menu">Switch group</button>
   </div>
-
-  <section class="next-milestone hub-only" id="next-milestone" aria-labelledby="milestone-title" hidden></section>
   <p id="milestone-live" class="sr-only" role="status" aria-live="polite"></p>
 
   <section class="hub-alt-group hub-only" id="hub-alt-group" hidden></section>

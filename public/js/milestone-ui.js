@@ -115,6 +115,8 @@
 
   function signedIn() {
     if (demo && typeof demo.signedIn === "boolean") return demo.signedIn;
+    var ui = groupsUi();
+    if (ui && typeof ui.isSignedIn === "function" && ui.isSignedIn()) return true;
     var api = platform();
     return Boolean(api && api.isSignedIn && api.isSignedIn());
   }
@@ -210,7 +212,7 @@
   function cardModel() {
     var api = logic();
     var snap = snapshot();
-    if (!api) return { state: "signed-out", title: "Sign in to see your next milestone" };
+    if (!api) return { state: "signed-out", eyebrow: "Next milestone", title: "Sign in to see your next milestone" };
     return api.computeHubCard({
       signedIn: snap.signedIn,
       enrolled: snap.enrolled,
@@ -251,6 +253,43 @@
     }, 900);
   }
 
+  function compactDueLabel(label) {
+    var text = String(label || "");
+    if (!text) return "";
+    if (text === "Today") return "Today";
+    var match = text.match(/^Due ([A-Za-z]{3})/);
+    return match ? "Due " + match[1] : text;
+  }
+
+  function compactEstimate(model) {
+    var minutes = model && model.step && Number(model.step.minutes);
+    if (minutes >= 60) {
+      var hours = minutes / 60;
+      var rounded = Math.round(hours * 10) / 10;
+      return "~" + rounded + " hr";
+    }
+    if (minutes > 0) return "~" + minutes + " min";
+    return model && model.estimate ? model.estimate : "";
+  }
+
+  function compactMeta(model) {
+    var parts = [];
+    if (model.weekLine) parts.push(model.weekLine);
+    else if (model.weekLabel) parts.push(String(model.weekLabel).replace(/\s+of\s+\d+$/i, ""));
+    if (model.dueLabel) parts.push(compactDueLabel(model.dueLabel));
+    var estimate = compactEstimate(model);
+    if (estimate) parts.push(estimate);
+    if (model.state === "next" && model.itemsLeft != null) {
+      parts.push(model.itemsLeft === 1 ? "1 left" : model.itemsLeft + " left");
+    }
+    if (model.state === "next" && model.behindText) {
+      parts.push(model.onTrack ? "On track" : String(model.behindText).replace(/^Catch up:\s*/i, ""));
+    } else if (model.progressText && model.state !== "next") {
+      parts.push(model.progressText);
+    }
+    return parts.filter(Boolean).join(" · ");
+  }
+
   function ringNode(model) {
     var pct = Math.max(0, Math.min(100, Number(model.percent) || 0));
     var wrap = el("div", { className: "milestone-progress" });
@@ -274,7 +313,7 @@
     svg.appendChild(track);
     svg.appendChild(value);
     wrap.appendChild(svg);
-    wrap.appendChild(el("p", { className: "milestone-progress-text", text: model.progressText || (pct + "%") }));
+    wrap.appendChild(el("p", { className: "milestone-progress-text sr-only", text: model.progressText || (pct + "%") }));
     return wrap;
   }
 
@@ -375,37 +414,22 @@
     while (host.firstChild) host.removeChild(host.firstChild);
 
     var card = el("article", {
-      className: "milestone-card is-" + model.state + (model.behind > 0 ? " is-behind" : ""),
+      className: "milestone-card is-compact is-" + model.state + (model.behind > 0 ? " is-behind" : ""),
       id: "milestone-card",
       tabindex: "0",
       "data-milestone-card": "true"
     });
 
-    card.appendChild(el("p", { className: "milestone-eyebrow", text: model.eyebrow || "Your Next Milestone" }));
-    card.appendChild(el("h2", { id: "milestone-title", text: model.title || "" }));
-    if (model.detail) card.appendChild(el("p", { className: "milestone-detail", text: model.detail }));
-
-    if (model.state === "next") {
-      card.appendChild(el("p", {
-        className: "milestone-meta",
-        text: [model.weekLine, model.dueLabel, model.estimate].filter(Boolean).join(" · ")
-      }));
-    }
-
-    if (model.progressText) {
-      var stats = el("div", { className: "milestone-stats" });
-      stats.appendChild(ringNode(model));
-      if (model.itemsLeftText && model.state === "next") {
-        stats.appendChild(el("span", { className: "milestone-chip", text: model.itemsLeftText }));
-      }
-      if (model.behindText && model.state === "next") {
-        stats.appendChild(el("span", {
-          className: "milestone-chip" + (model.onTrack ? " is-ok" : " is-behind"),
-          text: model.behindText
-        }));
-      }
-      card.appendChild(stats);
-    }
+    var main = el("div", { className: "milestone-compact-main" });
+    if (model.progressText || model.percent != null) main.appendChild(ringNode(model));
+    var copy = el("div", { className: "milestone-copy" });
+    copy.appendChild(el("p", { className: "milestone-eyebrow", text: model.eyebrow || "Next milestone" }));
+    copy.appendChild(el("h2", { id: "milestone-title", text: model.title || "" }));
+    var metaText = compactMeta(model);
+    if (metaText) copy.appendChild(el("p", { className: "milestone-meta", text: metaText }));
+    if (model.detail) copy.appendChild(el("p", { className: "milestone-detail", text: model.detail }));
+    main.appendChild(copy);
+    card.appendChild(main);
 
     var badges = badgeRow(snap.certs || certsCache);
     if (badges) card.appendChild(badges);
@@ -437,7 +461,18 @@
         text: model.primaryLabel
       }));
     }
-    if (model.secondaryLabel) {
+    if (model.secondaryAction === "mark-done") {
+      var doneBtn = el("button", {
+        type: "button",
+        className: "btn btn-ghost milestone-secondary milestone-done",
+        "data-milestone-action": "mark-done",
+        "aria-label": "Mark done",
+        title: "Mark done"
+      });
+      doneBtn.appendChild(el("span", { className: "milestone-done-icon", "aria-hidden": "true", text: "✓" }));
+      doneBtn.appendChild(el("span", { className: "milestone-done-label", text: "Mark done" }));
+      actions.appendChild(doneBtn);
+    } else if (model.secondaryLabel) {
       actions.appendChild(el("button", {
         type: "button",
         className: "btn btn-ghost milestone-secondary",

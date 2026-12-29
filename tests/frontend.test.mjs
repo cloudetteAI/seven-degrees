@@ -26,7 +26,8 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(html, /Currently studying for: Google Cloud Generative AI Leader/);
     assert.match(html, /id="next-milestone"/);
     assert.match(html, /id="cert-sheet"/);
-    assert.match(read("js/milestone-ui.js"), /Your Next Milestone/);
+    assert.match(read("js/milestone-ui.js"), /Next milestone/);
+    assert.match(read("js/next-milestone.js"), /eyebrow: "Next milestone"/);
     assert.match(read("js/next-milestone.js"), /Sign in to see your next milestone/);
     assert.match(read("js/next-milestone.js"), /Your next milestone: join a group/);
     assert.match(html, /Study Group Practice Pre-Test/);
@@ -331,23 +332,23 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261229c",
-      "js/redirect.js?v=20261229c",
-      "js/firebase-init.js?v=20261229c",
-      "js/cyborg-avatar.js?v=20261229c",
-      "js/drawer-swipe.js?v=20261229c",
-      "js/hub-pages.js?v=20261229c",
-      "js/cert-catalog.js?v=20261229c",
-      "js/groups.js?v=20261229c",
-      "js/groups-ui.js?v=20261229c",
-      "js/next-milestone.js?v=20261229c",
-      "js/milestone-ui.js?v=20261229c",
-      "app.js?v=20261229c"
+      "styles.css?v=20261229e",
+      "js/redirect.js?v=20261229e",
+      "js/firebase-init.js?v=20261229e",
+      "js/cyborg-avatar.js?v=20261229e",
+      "js/drawer-swipe.js?v=20261229e",
+      "js/hub-pages.js?v=20261229e",
+      "js/cert-catalog.js?v=20261229e",
+      "js/groups.js?v=20261229e",
+      "js/groups-ui.js?v=20261229e",
+      "js/next-milestone.js?v=20261229e",
+      "js/milestone-ui.js?v=20261229e",
+      "app.js?v=20261229e"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261229c/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261229c/);
+    assert.match(privacy, /styles\.css\?v=20261229e/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229e/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -406,7 +407,8 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(app, /data-study-tab/);
     assert.match(app, /aria-current/);
     assert.match(app, /data-hub-page/);
-    assert.match(app, /window.scrollTo\(0, 0\)/);
+    assert.match(app, /scrollToHubViewTitle/);
+    assert.match(app, /hub-view-title/);
     assert.match(platform, /courseTag: courseTag/);
     assert.match(platform, /focusCourseDiscussion/);
     assert.match(platform, /openHubView\("help"\)/);
@@ -550,7 +552,12 @@ describe("7 Degrees Firebase frontend", () => {
     const pages = read("js/hub-pages.js");
     const app = read("app.js");
     assert.match(html, /id="landing-title">7 Degrees: AI Study Groups</);
+    assert.match(html, /class="eyebrow">Community study groups</);
     assert.match(html, /class="landing-tagline">Study AI, cloud &amp; tech certs together\.</);
+    assert.match(html, /7 Degrees is a place to join small study groups for cloud and AI certifications\./);
+    assert.match(html, /free official training/);
+    assert.doesNotMatch(html, /Free community study groups/);
+    assert.doesNotMatch(html, /7 Degrees is a free place/);
     assert.match(html, /Why 7 Degrees\?/);
     assert.match(html, /Six degrees separate us\. The seventh is the one where we learn together\./);
     assert.match(read("privacy.html"), /Six degrees separate us\. The seventh is the one where we learn together\./);
@@ -583,11 +590,24 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(html, /id="hub-context-name"/);
     assert.match(html, /id="hub-alt-group"/);
     assert.match(html, /<nav class="hub-nav hub-only" id="hub-nav"/);
+    assert.match(html, /id="hub-chip-bar"/);
+    assert.match(html, /id="hub-view-title"/);
+    assert.match(html, /id="hub-tool-chips"/);
     assert.doesNotMatch(html, /<div class="platform-top">[\s\S]*id="hub-nav"[\s\S]*<\/div>\s*<nav class="hub-nav/);
     assert.match(css, /\.hub-nav \{[\s\S]*overflow-x: auto/);
     assert.match(css, /\.hub-nav \.nav-btn \{[\s\S]*min-height: 44px/);
-    assert.match(css, /body\.is-hub \.hub-nav \{[\s\S]*position: sticky/);
+    assert.match(css, /body\.is-hub \.hub-nav \{[\s\S]*position: static/);
+    assert.match(css, /@media \(max-width: 759px\) \{[\s\S]*body\.is-hub \.hub-nav \{[\s\S]*position: static/);
+    assert.match(css, /@media \(min-width: 760px\) \{[\s\S]*body\.is-hub \.hub-chip-bar \{[\s\S]*position: sticky/);
     assert.match(css, /\.hub-nav \.nav-btn\[aria-current="page"\]|app-nav \.nav-btn\[aria-current="page"\],\s*\.hub-nav \.nav-btn\[aria-current="page"\]/);
+    assert.match(css, /\.milestone-card \{[\s\S]*background: #fff/);
+    assert.match(css, /\.milestone-ring \{[\s\S]*width: 40px/);
+    assert.match(css, /\.hub-view-title \{[\s\S]*margin: 20px auto 0/);
+    assert.match(read("js/milestone-ui.js"), /milestone-compact-main/);
+    assert.match(read("js/milestone-ui.js"), /aria-label": "Mark done"/);
+    assert.match(read("app.js"), /placeHubTools/);
+    assert.match(read("app.js"), /scrollToHubViewTitle/);
+    assert.match(read("app.js"), /hub-view-title/);
     assert.match(groupsUi, /renderExploreHome/);
     assert.match(groupsUi, /Sign in to join/);
     assert.match(groupsUi, /hubHasAccess/);

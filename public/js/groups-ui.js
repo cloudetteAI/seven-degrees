@@ -181,7 +181,12 @@
     var toggle = document.getElementById("group-switcher-toggle");
     if (!menu || !toggle) return;
     var current = currentSwitcherGroup();
-    if (label) label.textContent = groupsApi().switcherLabel(current);
+    if (label) {
+      var fullLabel = groupsApi().switcherLabel(current);
+      var phone = false;
+      try { phone = window.matchMedia && window.matchMedia("(max-width: 759px)").matches; } catch (err) { phone = false; }
+      label.textContent = phone && current && current.id === groupsApi().FLAGSHIP_GROUP_ID ? "Group #1" : fullLabel;
+    }
     while (menu.firstChild) menu.removeChild(menu.firstChild);
     switcherGroups().forEach(function (group) {
       var selected = group.id === (current && current.id);
@@ -1773,6 +1778,8 @@
     var alt = document.getElementById("hub-alt-group");
     var shell = document.getElementById("hub-shell");
     var nav = document.getElementById("hub-nav");
+    var chipBar = document.getElementById("hub-chip-bar");
+    var viewTitle = document.getElementById("hub-view-title");
     var name = document.getElementById("hub-context-name");
     var hero = document.getElementById("hub-hero-title");
     var onHub = document.body.classList.contains("is-hub");
@@ -1810,6 +1817,14 @@
         nav.hidden = true;
         nav.classList.add("hidden");
       }
+      if (chipBar) {
+        chipBar.hidden = true;
+        chipBar.classList.add("hidden");
+      }
+      if (viewTitle) {
+        viewTitle.hidden = true;
+        viewTitle.classList.add("hidden");
+      }
       var copy = document.getElementById("hub-empty-copy");
       if (copy) {
         copy.textContent = isSignedIn()
@@ -1842,6 +1857,14 @@
     if (nav) {
       nav.hidden = false;
       nav.classList.remove("hidden");
+    }
+    if (chipBar) {
+      chipBar.hidden = false;
+      chipBar.classList.remove("hidden");
+    }
+    if (viewTitle) {
+      viewTitle.hidden = false;
+      viewTitle.classList.remove("hidden");
     }
     document.body.classList.toggle("hub-alt-active", !flagship);
     if (root.StudyMilestoneUi && typeof root.StudyMilestoneUi.render === "function") {
@@ -2208,6 +2231,7 @@
         renderSwitcher();
       }
     });
+    window.addEventListener("resize", renderSwitcher);
   }
 
   async function boot() {
@@ -2225,6 +2249,7 @@
     renderChrome: renderChrome,
     renderHubSpace: renderHubSpace,
     hubHasAccess: hubHasAccess,
+    isSignedIn: isSignedIn,
     showTab: showTab,
     openGroup: openGroup,
     openActiveHub: openActiveHub,

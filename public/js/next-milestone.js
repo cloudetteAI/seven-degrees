@@ -338,7 +338,7 @@
     if (!opts.signedIn) {
       return {
         state: "signed-out",
-        eyebrow: "Your Next Milestone",
+        eyebrow: "Next milestone",
         title: "Sign in to see your next milestone",
         primaryLabel: "Sign in with Google",
         primaryAction: "sign-in"
@@ -347,7 +347,7 @@
     if (!opts.enrolled) {
       return {
         state: "not-enrolled",
-        eyebrow: "Your Next Milestone",
+        eyebrow: "Next milestone",
         title: "Your next milestone: join a group",
         primaryLabel: opts.selectedGroupOpen ? "Yes, I'm in" : "Explore open groups",
         primaryAction: opts.selectedGroupOpen ? "enroll" : "explore",
@@ -379,7 +379,7 @@
       if (!next) {
         return Object.assign({
           state: "all-done",
-          eyebrow: "Your Next Milestone",
+          eyebrow: "Next milestone",
           title: "Take the practice pre-test",
           primaryLabel: "Take the practice pre-test",
           primaryAction: "pretest"
@@ -387,7 +387,7 @@
       }
       return Object.assign({
         state: "next",
-        eyebrow: "Your Next Milestone",
+        eyebrow: "Next milestone",
         title: next.title,
         step: next,
         weekLine: next.weekLabel,
