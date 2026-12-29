@@ -647,3 +647,95 @@ describe("group size, enrollment, and roles", () => {
     await assertSucceeds(getDocs(collection(dbFor("admin"), "groups")));
   });
 });
+
+describe("users/{uid}/memberships finishStage", () => {
+  it("lets the owner set finishStage and rejects other users or bad values", async () => {
+    const enrolledAt = new Date("2026-12-24T00:00:00Z");
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "users", UIDS.member, "memberships", GROUP), {
+        groupId: GROUP,
+        courseId: "genai-leader",
+        pace: "4-week",
+        role: "member",
+        status: "active",
+        enrolledAt,
+        schemaVersion: 2
+      });
+    });
+    await assertSucceeds(setDoc(doc(dbFor("member"), "users", UIDS.member, "memberships", GROUP), {
+      groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "4-week",
+      role: "member",
+      status: "active",
+      enrolledAt,
+      schemaVersion: 2,
+      finishStage: "cert"
+    }));
+    await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.member, "memberships", GROUP), {
+      groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "4-week",
+      role: "member",
+      status: "active",
+      enrolledAt,
+      schemaVersion: 2,
+      finishStage: "next"
+    }));
+    await assertFails(setDoc(doc(dbFor("member"), "users", UIDS.member, "memberships", GROUP), {
+      groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "4-week",
+      role: "member",
+      status: "active",
+      enrolledAt,
+      schemaVersion: 2,
+      finishStage: "done"
+    }));
+  });
+});
+
+describe("users/{uid}/certs", () => {
+  const badge = {
+    certId: "genai-leader",
+    title: "Generative AI Leader",
+    verifyUrl: "https://www.credly.com/badges/demo-badge",
+    earnedOn: "2026-12-20",
+    addedAt: serverTimestamp(),
+    schemaVersion: 1
+  };
+
+  it("lets the owner save an allowlisted badge and lets signed-in users read it", async () => {
+    await assertSucceeds(setDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "genai-leader"), badge));
+    await assertSucceeds(getDoc(doc(dbFor("other"), "users", UIDS.member, "certs", "genai-leader")));
+    await assertSucceeds(getDocs(collection(dbFor("member"), "users", UIDS.member, "certs")));
+    await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.member, "certs", "genai-leader")));
+    await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.member, "certs", "genai-leader"), badge));
+  });
+
+  it("rejects uploads, extra fields, and verify links outside the allowlist", async () => {
+    await assertFails(setDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "aws-aip"), {
+      ...badge,
+      certId: "aws-aip",
+      verifyUrl: "https://evil.example/badge"
+    }));
+    await assertFails(setDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "aws-aip"), {
+      ...badge,
+      certId: "aws-aip",
+      verifyUrl: "http://www.credly.com/badges/demo-badge"
+    }));
+    await assertFails(setDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "aws-aip"), {
+      ...badge,
+      certId: "aws-aip",
+      photoURL: "https://example.com/cert.png"
+    }));
+    await assertSucceeds(setDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "aws-aip"), {
+      ...badge,
+      certId: "aws-aip",
+      title: "AWS Certified AI Practitioner",
+      verifyUrl: "https://www.credly.com/badges/aws-demo"
+    }));
+    await assertSucceeds(deleteDoc(doc(dbFor("member"), "users", UIDS.member, "certs", "aws-aip")));
+    await assertFails(deleteDoc(doc(dbFor("other"), "users", UIDS.member, "certs", "genai-leader")));
+  });
+});

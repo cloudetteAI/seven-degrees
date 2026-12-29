@@ -823,6 +823,9 @@
     state.progressByCourse[courseId] = progress;
     writeLocalProgress(courseId, progress);
     renderProgressSidebar();
+    if (root.StudyMilestoneUi && typeof root.StudyMilestoneUi.render === "function") {
+      root.StudyMilestoneUi.render();
+    }
     if (!state.session || !state.profileComplete) return;
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(function () {
@@ -2210,6 +2213,9 @@
           el("strong", { text: state.profile.nickname || "Study" }),
           el("p", { className: "board-meta", text: "Progress is saved" })
         ]));
+        if (root.StudyMilestoneUi && typeof root.StudyMilestoneUi.renderBadges === "function") {
+          root.StudyMilestoneUi.renderBadges(document.getElementById("profile-cert-badges"));
+        }
       } else {
         identity.appendChild(el("div", { className: "guest-progress" }, [
           el("strong", { text: "Guest" }),
@@ -3013,6 +3019,9 @@
     onProgressChange: function () {
       renderProgressSidebar();
       syncHelpComposerCourse(false);
+      if (root.StudyMilestoneUi && typeof root.StudyMilestoneUi.render === "function") {
+        root.StudyMilestoneUi.render();
+      }
     },
     closeProgress: function () { setProgressOpen(false); },
     closeToolbar: function () { setToolbarOpen(false); },

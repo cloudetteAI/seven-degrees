@@ -12,22 +12,24 @@
   <meta property="og:description" content="Study AI, cloud &amp; tech certs together.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261229a">
-  <script src="js/redirect.js?v=20261229a"></script>
-  <script type="module" src="js/firebase-init.js?v=20261229a"></script>
-  <script src="js/catalog.js?v=20261229a" defer></script>
-  <script src="js/cert-catalog.js?v=20261229a" defer></script>
-  <script src="js/course-genai-leader.js?v=20261229a" defer></script>
-  <script src="js/pace.js?v=20261229a" defer></script>
-  <script src="js/pretest.js?v=20261229a" defer></script>
-  <script src="js/groups.js?v=20261229a" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261229a" defer></script>
-  <script src="js/drawer-swipe.js?v=20261229a" defer></script>
-  <script src="js/hub-pages.js?v=20261229a" defer></script>
-  <script src="app.js?v=20261229a" defer></script>
-  <script src="js/platform.js?v=20261229a" defer></script>
-  <script src="js/groups-ui.js?v=20261229a" defer></script>
-  <script src="js/main.js?v=20261229a" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261229b">
+  <script src="js/redirect.js?v=20261229b"></script>
+  <script type="module" src="js/firebase-init.js?v=20261229b"></script>
+  <script src="js/catalog.js?v=20261229b" defer></script>
+  <script src="js/cert-catalog.js?v=20261229b" defer></script>
+  <script src="js/course-genai-leader.js?v=20261229b" defer></script>
+  <script src="js/pace.js?v=20261229b" defer></script>
+  <script src="js/next-milestone.js?v=20261229b" defer></script>
+  <script src="js/pretest.js?v=20261229b" defer></script>
+  <script src="js/groups.js?v=20261229b" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261229b" defer></script>
+  <script src="js/drawer-swipe.js?v=20261229b" defer></script>
+  <script src="js/hub-pages.js?v=20261229b" defer></script>
+  <script src="app.js?v=20261229b" defer></script>
+  <script src="js/platform.js?v=20261229b" defer></script>
+  <script src="js/groups-ui.js?v=20261229b" defer></script>
+  <script src="js/milestone-ui.js?v=20261229b" defer></script>
+  <script src="js/main.js?v=20261229b" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
@@ -210,12 +212,24 @@
     <button type="button" class="btn btn-ghost hub-switch-group" id="hub-switch-group" data-groups-action="toggle-switcher" aria-haspopup="listbox" aria-controls="group-switcher-menu">Switch group</button>
   </div>
 
+  <section class="next-milestone hub-only" id="next-milestone" aria-labelledby="milestone-title" hidden></section>
+  <p id="milestone-live" class="sr-only" role="status" aria-live="polite"></p>
+
   <section class="hub-alt-group hub-only" id="hub-alt-group" hidden></section>
 
   <div class="layout-shell hub-only" id="hub-shell">
     <div class="app-shell">
       <main id="main">
         <section class="hub-page" id="page-overview" data-hub-page="overview">
+          <header class="hero hero-compact">
+            <p class="eyebrow" id="hero-kicker" data-pace-kicker>2-Week Pace · ~4 hrs/week · Kickoff December 24, 2026</p>
+            <h1 id="hub-hero-title">Currently studying for: Google Cloud Generative AI Leader</h1>
+            <p class="hero-lead" data-pace-lead>Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Study Zoom that matches your plan.</p>
+            <div class="landing-hero-actions">
+              <button type="button" class="btn btn-ghost" data-platform="start-pretest">Take the Practice Pre-Test</button>
+            </div>
+          </header>
+
           <section class="intro-video-card" id="learning-hero-card" aria-labelledby="intro-video-title">
             <h2 id="intro-video-title">Welcome</h2>
             <div class="intro-video-frame">
@@ -235,16 +249,8 @@
             </div>
           </section>
 
-          <header class="hero">
-            <p class="eyebrow" id="hero-kicker" data-pace-kicker>2-Week Pace · ~4 hrs/week · Kickoff December 24, 2026</p>
-            <h1 id="hub-hero-title">Currently studying for: Google Cloud Generative AI Leader</h1>
-            <p class="hero-lead" data-pace-lead>Study Google Cloud Generative AI Leader together. Pick a 2-week or 4-week pace, start with the Study Group Practice Pre-Test, and join the Study Zoom that matches your plan.</p>
-            <dl class="fact-grid" id="fact-grid"></dl>
-            <div class="callout" id="naming-callout"></div>
-            <div class="landing-hero-actions">
-              <button type="button" class="btn btn-primary" data-platform="start-pretest">Take the Practice Pre-Test</button>
-            </div>
-          </header>
+          <dl class="fact-grid" id="fact-grid"></dl>
+          <div class="callout" id="naming-callout"></div>
 
           <section class="card pace-card" id="pace-panel-hub" data-pace-root aria-labelledby="pace-title-hub">
             <h2 id="pace-title-hub">2-Week Pace or 4-Week Pace</h2>
@@ -548,6 +554,7 @@
       <button type="button" class="btn btn-ghost progress-close" data-platform="close-progress">Close</button>
     </div>
     <div class="progress-identity" id="progress-identity"></div>
+    <div class="cert-badge-row" id="profile-cert-badges" aria-label="Earned certifications"></div>
     <div class="auth-actions" id="auth-actions-progress"></div>
     <div class="progress-meter-block">
       <p class="section-kicker">Overall completion</p>
@@ -635,6 +642,28 @@
         <button type="button" class="btn btn-ghost" data-groups-action="cancel-leave">Stay in the group</button>
         <button type="button" class="btn btn-danger" data-groups-action="confirm-leave">Leave group</button>
       </div>
+    </div>
+  </div>
+
+  <div class="dialog-backdrop" id="cert-sheet" hidden>
+    <div class="dialog cert-sheet" role="dialog" aria-modal="true" aria-labelledby="cert-sheet-title-heading">
+      <h2 id="cert-sheet-title-heading">Add your cert</h2>
+      <p>Paste the public verify link for your badge. Certificate images are not uploaded.</p>
+      <form data-cert-form novalidate>
+        <label for="cert-sheet-cert">Certification</label>
+        <select class="search-field" id="cert-sheet-cert"></select>
+        <label for="cert-sheet-title">Title</label>
+        <input class="search-field" id="cert-sheet-title" maxlength="80" autocomplete="off">
+        <label for="cert-sheet-url">Public verify link</label>
+        <input class="search-field" id="cert-sheet-url" type="url" maxlength="400" inputmode="url" placeholder="https://www.credly.com/..." autocomplete="off">
+        <label for="cert-sheet-date">Date earned</label>
+        <input class="search-field" id="cert-sheet-date" type="date">
+        <p class="invite-feedback" id="cert-sheet-feedback" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button type="submit" class="btn btn-primary">Save cert</button>
+          <button type="button" class="btn btn-ghost" data-milestone-action="close-cert">Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
 

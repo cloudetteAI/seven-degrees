@@ -279,9 +279,11 @@
     return "2-week";
   }
 
-  function membershipWrite(group, role, pace, fb) {
+  function membershipWrite(group, role, pace, fb, existing) {
     var payload = groupsApi().membershipPayload(group, role, pace || defaultPaceFor(group));
     payload.enrolledAt = fb.firestoreMod.serverTimestamp();
+    var prior = existing || (state.memberships && group && state.memberships[group.id]) || null;
+    if (prior && prior.finishStage) payload.finishStage = prior.finishStage;
     return payload;
   }
 
@@ -420,7 +422,7 @@
             try {
               await fb.firestoreMod.setDoc(
                 fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i]),
-                membershipWrite(group, membership.role === "host" || group.hostUid === user.uid ? "host" : "member", membership.pace || defaultPaceFor(group), fb)
+                membershipWrite(group, membership.role === "host" || group.hostUid === user.uid ? "host" : "member", membership.pace || defaultPaceFor(group), fb, membership)
               );
             } catch (migrateErr) {}
           }
@@ -1778,8 +1780,8 @@
     document.body.classList.toggle("hub-locked", locked);
     if (!onHub || locked) document.body.classList.remove("hub-alt-active");
     if (empty) {
-      empty.hidden = !locked;
-      empty.classList.toggle("hidden", !locked);
+      empty.hidden = true;
+      empty.classList.add("hidden");
     }
     if (!onHub) {
       if (alt) {
@@ -1790,8 +1792,11 @@
     }
     if (locked) {
       if (context) {
-        context.hidden = true;
-        context.classList.add("hidden");
+        context.hidden = false;
+        context.classList.remove("hidden");
+      }
+      if (root.StudyMilestoneUi && typeof root.StudyMilestoneUi.render === "function") {
+        root.StudyMilestoneUi.render();
       }
       if (alt) {
         alt.hidden = true;
@@ -1839,6 +1844,9 @@
       nav.classList.remove("hidden");
     }
     document.body.classList.toggle("hub-alt-active", !flagship);
+    if (root.StudyMilestoneUi && typeof root.StudyMilestoneUi.render === "function") {
+      root.StudyMilestoneUi.render();
+    }
   }
 
   function renderAppNav() {
