@@ -7,6 +7,7 @@ public actor MockStudyHubRepository: StudyHubRepository {
     private var membersByGroup: [String: [GroupMember]]
     private var commitments: [String: StudyCommitment]
     private var inviteIndex: [String: String]
+    private var paidMembership = false
 
     public init(user: HubUser? = SampleData.demoMember, seeded: Bool = true) {
         self.user = user
@@ -33,6 +34,14 @@ public actor MockStudyHubRepository: StudyHubRepository {
     }
 
     public func currentUser() async -> HubUser? { user }
+
+    public func setPaidMembership(_ active: Bool) {
+        paidMembership = active
+    }
+
+    public func isPaidMember() -> Bool {
+        paidMembership
+    }
 
     public func signInDemo(asSuperAdmin: Bool) async throws -> HubUser {
         let signedIn = asSuperAdmin ? SampleData.demoAdmin : SampleData.demoMember
@@ -123,6 +132,11 @@ public actor MockStudyHubRepository: StudyHubRepository {
 
     public func createGroup(_ draft: CreateGroupDraft) async throws -> StudyGroup {
         let user = try requireUser()
+        try assertCanJoinOrCreate(user)
+        let hosted = groups.values.filter { $0.hostUid == user.id && $0.status != .archived }.count
+        guard MembershipPolicy.canHostAnotherGroup(activeHostedCount: hosted, isSuperAdmin: user.isSuperAdmin) else {
+            throw StudyHubError.hostingLimitReached
+        }
         let validated = try GroupValidator.validateDraft(draft)
         var code = InviteCode.generate()
         while inviteIndex[code] != nil {
@@ -275,6 +289,7 @@ public actor MockStudyHubRepository: StudyHubRepository {
         if (membersByGroup[groupId] ?? []).contains(where: { $0.id == user.id }) {
             throw StudyHubError.alreadyMember
         }
+        try assertCanJoinOrCreate(user)
         try GroupValidator.canJoin(group)
         var members = membersByGroup[groupId] ?? []
         members.append(GroupMember(id: user.id, displayName: user.displayName, role: .groupMember, joinedAt: Date()))
@@ -290,6 +305,25 @@ public actor MockStudyHubRepository: StudyHubRepository {
     private func requireUser() throws -> HubUser {
         guard let user else { throw StudyHubError.notSignedIn }
         return user
+    }
+
+    private func activeGroupCount(for user: HubUser) -> Int {
+        let memberIds = Set(groups.values.compactMap { group -> String? in
+            let members = membersByGroup[group.id] ?? []
+            return members.contains(where: { $0.id == user.id }) || group.hostUid == user.id ? group.id : nil
+        })
+        return MembershipPolicy.activeGroupCount(groups: Array(groups.values), memberGroupIds: memberIds)
+    }
+
+    private func assertCanJoinOrCreate(_ user: HubUser) throws {
+        let allowed = MembershipPolicy.canJoinOrCreate(
+            activeGroupCount: activeGroupCount(for: user),
+            isMember: paidMembership,
+            isSuperAdmin: user.isSuperAdmin
+        )
+        if !allowed {
+            throw StudyHubError.membershipRequired
+        }
     }
 
     private static func seedMembers(groups: [StudyGroup]) -> [String: [GroupMember]] {

@@ -130,6 +130,11 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
 
     public func createGroup(_ draft: CreateGroupDraft) async throws -> StudyGroup {
         let user = try await requireHubUser()
+        try await assertCanJoinOrCreate(user)
+        let hosted = try await activeHostedCount(uid: user.id)
+        guard MembershipPolicy.canHostAnotherGroup(activeHostedCount: hosted, isSuperAdmin: user.isSuperAdmin) else {
+            throw StudyHubError.hostingLimitReached
+        }
         let validated = try GroupValidator.validateDraft(draft)
         let groupRef = db.collection("groups").document()
         var code = InviteCode.generate()
@@ -140,7 +145,7 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
             certId: validated.cert.id,
             provider: validated.cert.providerName,
             hostUid: user.id,
-            hostDisplayName: user.displayName,
+            hostDisplayName: String(user.displayName.prefix(7)),
             visibility: draft.visibility,
             inviteCode: code,
             memberCount: 1,
@@ -151,23 +156,46 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
             createdAt: now
         )
 
+        let activity = try await activityState(uid: user.id)
+        let nextActivityIds = activity.groupIds + [group.id]
+        let hostedIds = try await hostingIds(uid: user.id)
         let batch = db.batch()
         batch.setData(Self.encodeGroup(group), forDocument: groupRef)
         batch.setData(
             [
                 "uid": user.id,
-                "displayName": user.displayName,
-                "role": HubRole.groupHost.rawValue,
+                "nickname": String(user.displayName.prefix(7)),
+                "avatar": "owl",
+                "accentColor": "teal",
+                "role": "host",
+                "joinCode": code,
                 "joinedAt": Timestamp(date: now)
             ],
             forDocument: groupRef.collection("members").document(user.id)
         )
-        if let url = validated.videoCallUrl {
-            batch.setData(
-                ["videoCallUrl": url],
-                forDocument: groupRef.collection("private").document("config")
-            )
-        }
+        batch.setData(
+            [
+                "videoCallUrl": validated.videoCallUrl ?? "",
+                "inviteCode": code
+            ],
+            forDocument: groupRef.collection("private").document("config")
+        )
+        batch.setData(
+            ["groupId": group.id, "createdAt": Timestamp(date: now)],
+            forDocument: db.collection("inviteCodes").document(code)
+        )
+        batch.setData(
+            ["groupId": group.id, "role": "host", "joinedAt": Timestamp(date: now)],
+            forDocument: db.collection("users").document(user.id).collection("memberships").document(group.id)
+        )
+        batch.setData(
+            ["activeCount": hosted + 1, "groupIds": hostedIds + [group.id]],
+            forDocument: db.collection("users").document(user.id).collection("private").document("hosting")
+        )
+        batch.setData(
+            ["activeCount": nextActivityIds.count, "groupIds": nextActivityIds],
+            forDocument: db.collection("users").document(user.id).collection("private").document("activity")
+        )
         try await batch.commit()
         _ = code
         return group
@@ -286,8 +314,10 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
 
     private func join(groupId: String) async throws -> StudyGroup {
         let user = try await requireHubUser()
+        try await assertCanJoinOrCreate(user)
         let groupRef = db.collection("groups").document(groupId)
         let memberRef = groupRef.collection("members").document(user.id)
+        let activity = try await activityState(uid: user.id)
 
         _ = try await db.runTransaction { transaction, errorPointer -> Any? in
             let groupSnap: DocumentSnapshot
@@ -329,11 +359,23 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
             transaction.setData(
                 [
                     "uid": user.id,
-                    "displayName": user.displayName,
-                    "role": HubRole.groupMember.rawValue,
+                    "nickname": String(user.displayName.prefix(7)),
+                    "avatar": "owl",
+                    "accentColor": "teal",
+                    "role": "member",
+                    "joinCode": group.inviteCode,
                     "joinedAt": Timestamp(date: Date())
                 ],
                 forDocument: memberRef
+            )
+            transaction.setData(
+                ["groupId": groupId, "role": "member", "joinedAt": Timestamp(date: Date())],
+                forDocument: self.db.collection("users").document(user.id).collection("memberships").document(groupId)
+            )
+            let nextIds = activity.groupIds.contains(groupId) ? activity.groupIds : activity.groupIds + [groupId]
+            transaction.setData(
+                ["activeCount": nextIds.count, "groupIds": nextIds],
+                forDocument: self.db.collection("users").document(user.id).collection("private").document("activity")
             )
             transaction.updateData(
                 [
@@ -399,30 +441,94 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
         return user
     }
 
+    private func assertCanJoinOrCreate(_ user: HubUser) async throws {
+        let activity = try await activityState(uid: user.id)
+        let paid = try await paidMembershipActive(uid: user.id)
+        let allowed = MembershipPolicy.canJoinOrCreate(
+            activeGroupCount: activity.activeCount,
+            isMember: paid,
+            isSuperAdmin: user.isSuperAdmin
+        )
+        if !allowed {
+            throw StudyHubError.membershipRequired
+        }
+    }
+
+    private func paidMembershipActive(uid: String) async throws -> Bool {
+        let snap = try await db.collection("users").document(uid)
+            .collection("private").document("membership").getDocument()
+        return snap.data()?["active"] as? Bool == true
+    }
+
+    private func activityState(uid: String) async throws -> (activeCount: Int, groupIds: [String]) {
+        let snap = try await db.collection("users").document(uid)
+            .collection("private").document("activity").getDocument()
+        let ids = snap.data()?["groupIds"] as? [String] ?? []
+        let count = snap.data()?["activeCount"] as? Int ?? ids.count
+        return (count, ids)
+    }
+
+    private func hostingIds(uid: String) async throws -> [String] {
+        let snap = try await db.collection("users").document(uid)
+            .collection("private").document("hosting").getDocument()
+        return snap.data()?["groupIds"] as? [String] ?? []
+    }
+
+    private func activeHostedCount(uid: String) async throws -> Int {
+        let snap = try await db.collection("users").document(uid)
+            .collection("private").document("hosting").getDocument()
+        return snap.data()?["activeCount"] as? Int ?? 0
+    }
+
+    nonisolated private static func dayString(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    nonisolated private static func decodeStartDate(_ value: Any?) -> Date {
+        if let timestamp = value as? Timestamp {
+            return timestamp.dateValue()
+        }
+        if let raw = value as? String {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = "yyyy-MM-dd"
+            return formatter.date(from: raw) ?? Date()
+        }
+        return Date()
+    }
+
     nonisolated private static func encodeGroup(_ group: StudyGroup) -> [String: Any] {
         var data: [String: Any] = [
             "name": group.name,
             "certId": group.certId,
             "provider": group.provider,
             "hostUid": group.hostUid,
-            "hostDisplayName": group.hostDisplayName,
+            "hostDisplayName": String(group.hostDisplayName.prefix(7)),
             "visibility": group.visibility.rawValue,
             "inviteCode": group.inviteCode,
             "maxMembers": HubBrand.maxMembers,
             "memberCount": group.memberCount,
-            "startDate": Timestamp(date: group.startDate),
+            "startDate": Self.dayString(group.startDate),
             "status": group.status.rawValue,
             "hostVideoCall": group.hostVideoCall,
             "createdAt": Timestamp(date: group.createdAt)
         ]
-        if let schedule = group.callSchedule {
+        if group.hostVideoCall, let schedule = group.callSchedule {
             data["callSchedule"] = [
                 "weekday": schedule.weekday,
+                "intervalWeeks": schedule.intervalWeeks,
                 "time": schedule.time,
-                "timezone": schedule.timezone,
-                "durationMinutes": schedule.durationMinutes,
-                "intervalWeeks": schedule.intervalWeeks
+                "timezone": schedule.timezone
             ]
+        } else {
+            data["callSchedule"] = NSNull()
         }
         return data
     }
@@ -440,7 +546,7 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
               let status = GroupStatus(rawValue: statusRaw)
         else { return nil }
 
-        let startDate = (data["startDate"] as? Timestamp)?.dateValue() ?? Date()
+        let startDate = Self.decodeStartDate(data["startDate"])
         let createdAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? Date()
         var schedule: CallSchedule?
         if let raw = data["callSchedule"] as? [String: Any] {
@@ -473,8 +579,9 @@ public actor FirebaseStudyHubRepository: StudyHubRepository {
 
     nonisolated private static func decodeMember(id: String, data: [String: Any]) -> GroupMember? {
         let uid = data["uid"] as? String ?? id
-        let displayName = data["displayName"] as? String ?? "Member"
-        let role = HubRole(rawValue: data["role"] as? String ?? "") ?? .groupMember
+        let displayName = (data["nickname"] as? String) ?? (data["displayName"] as? String) ?? "Member"
+        let roleRaw = data["role"] as? String ?? ""
+        let role: HubRole = roleRaw == "host" || roleRaw == HubRole.groupHost.rawValue ? .groupHost : .groupMember
         let joinedAt = (data["joinedAt"] as? Timestamp)?.dateValue() ?? Date()
         return GroupMember(id: uid, displayName: displayName, role: role, joinedAt: joinedAt)
     }

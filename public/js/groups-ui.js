@@ -381,6 +381,34 @@
     return { activeCount: Number(data.activeCount) || 0, groupIds: Array.isArray(data.groupIds) ? data.groupIds : [] };
   }
 
+  async function activityState(uid) {
+    var fb = firebase();
+    var snap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "users", uid, "private", "activity"));
+    if (!snap.exists()) return { activeCount: 0, groupIds: [] };
+    var data = snap.data() || {};
+    return { activeCount: Number(data.activeCount) || 0, groupIds: Array.isArray(data.groupIds) ? data.groupIds : [] };
+  }
+
+  async function paidMembershipActive(uid) {
+    var fb = firebase();
+    var snap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "users", uid, "private", "membership"));
+    return snap.exists() && snap.data() && snap.data().active === true;
+  }
+
+  async function assertCanJoinOrCreate(uid) {
+    if (isAdmin()) return true;
+    var activity = await activityState(uid);
+    if (activity.activeCount < 1) return true;
+    if (await paidMembershipActive(uid)) return true;
+    setFeedback("A second study group requires a 7 Degrees Membership.");
+    return false;
+  }
+
+  function nextActivity(activity, groupId) {
+    var ids = activity.groupIds.indexOf(groupId) === -1 ? activity.groupIds.concat([groupId]) : activity.groupIds.slice();
+    return { activeCount: ids.length, groupIds: ids };
+  }
+
   async function createGroup(form) {
     var api = groupsApi();
     var user = session();
@@ -394,6 +422,7 @@
       return;
     }
     var hosted = previewMode() ? { activeCount: 0, groupIds: [] } : await hostingCount(user.uid);
+    if (!previewMode() && !(await assertCanJoinOrCreate(user.uid))) return;
     var checked = api.validateCreateInput(form, { activeHostedCount: hosted.activeCount, isAdmin: isAdmin() });
     if (!checked.ok) {
       var reasons = {
@@ -448,6 +477,8 @@
       joinedAt: fb.firestoreMod.serverTimestamp()
     });
     batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "hosting"), nextHosted);
+    var activity = await activityState(user.uid);
+    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "activity"), nextActivity(activity, groupRef.id));
     await batch.commit();
     setFeedback("Study group created.");
     await refresh();
@@ -504,6 +535,7 @@
       setFeedback("Preview mode cannot join a live group.");
       return;
     }
+    if (!(await assertCanJoinOrCreate(user.uid))) return;
     var fb = firebase();
     var memberRef = fb.firestoreMod.doc(fb.db, "groups", group.id, "members", user.uid);
     var existing = await fb.firestoreMod.getDoc(memberRef).catch(function () { return null; });
@@ -537,8 +569,11 @@
       });
       if (!guessed.ok) throw new Error("full");
       batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", group.id), membershipPayload);
+      var privateActivity = await activityState(user.uid);
+      batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "activity"), nextActivity(privateActivity, group.id));
       await batch.commit();
     } else {
+      var publicActivity = await activityState(user.uid);
       await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
         var live = await tx.get(groupRef);
         if (!live.exists()) throw new Error("missing");
@@ -547,6 +582,7 @@
         tx.set(memberRef, memberPayload);
         tx.update(groupRef, { memberCount: next.memberCount, status: next.status });
         tx.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", group.id), membershipPayload);
+        tx.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "activity"), nextActivity(publicActivity, group.id));
       });
     }
     setFeedback("You joined the study group.");
@@ -560,6 +596,8 @@
     var fb = firebase();
     var api = groupsApi();
     var groupRef = fb.firestoreMod.doc(fb.db, "groups", groupId);
+    var activity = await activityState(user.uid);
+    var ids = activity.groupIds.filter(function (id) { return id !== groupId; });
     await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
       var live = await tx.get(groupRef);
       if (!live.exists()) throw new Error("missing");
@@ -567,6 +605,10 @@
       tx.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", user.uid));
       tx.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
       tx.delete(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId));
+      tx.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "activity"), {
+        activeCount: ids.length,
+        groupIds: ids
+      });
     });
     setFeedback("You left the study group.");
     await refresh();
@@ -610,6 +652,12 @@
         await fb.firestoreMod.setDoc(fb.firestoreMod.doc(fb.db, "users", group.hostUid, "private", "hosting"), {
           activeCount: Math.max(0, hosted.activeCount - 1),
           groupIds: ids
+        });
+        var activity = await activityState(group.hostUid);
+        var activeIds = activity.groupIds.filter(function (id) { return id !== groupId; });
+        await fb.firestoreMod.setDoc(fb.firestoreMod.doc(fb.db, "users", group.hostUid, "private", "activity"), {
+          activeCount: activeIds.length,
+          groupIds: activeIds
         });
       } catch (err) {}
     }

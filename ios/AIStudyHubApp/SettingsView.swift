@@ -17,6 +17,29 @@ struct SettingsView: View {
                 Link("Privacy Policy", destination: HubBrand.privacyPolicyURL)
             }
 
+            Section("Membership") {
+                LabeledContent("Status", value: model.entitlements.statusText)
+                LabeledContent("Active groups", value: "\(model.activeGroupCount)")
+                if model.usesPreviewMode {
+                    Toggle("Preview as member", isOn: $model.previewPaidMembership)
+                        .onChange(of: model.previewPaidMembership) { _, value in
+                            Task { await model.setPreviewMembership(value) }
+                        }
+                }
+                Button("View membership options") {
+                    model.showPaywall = true
+                }
+                Button("Manage Subscription") {
+                    Task { await model.entitlements.manageSubscriptions() }
+                }
+                Button("Restore Purchases") {
+                    Task {
+                        await model.entitlements.restore()
+                        await model.refreshMembership()
+                    }
+                }
+            }
+
             Section {
                 Button("Sign Out") {
                     Task { await model.signOut() }

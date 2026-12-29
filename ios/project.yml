@@ -28,6 +28,9 @@ targets:
         excludes:
           - Info.plist
           - GoogleService-Info.plist.example
+          - Membership.storekit
+      - path: AIStudyHubApp/Membership.storekit
+        buildPhase: resources
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
@@ -79,3 +82,11 @@ targets:
           - CFBundleURLName: google-sign-in
             CFBundleURLSchemes:
               - "$(GOOGLE_REVERSED_CLIENT_ID)"
+schemes:
+  AIStudyHub:
+    build:
+      targets:
+        AIStudyHub: all
+    run:
+      config: Debug
+      storeKitConfiguration: AIStudyHubApp/Membership.storekit

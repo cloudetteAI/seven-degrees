@@ -383,6 +383,8 @@ public enum StudyHubError: Error, Equatable, LocalizedError, Sendable {
     case cannotRemoveHost
     case firebaseUnavailable
     case accountDeletionFailed
+    case membershipRequired
+    case hostingLimitReached
     case validation(String)
 
     public var errorDescription: String? {
@@ -417,6 +419,10 @@ public enum StudyHubError: Error, Equatable, LocalizedError, Sendable {
             return "Firebase is not configured. Use preview mode or add GoogleService-Info.plist."
         case .accountDeletionFailed:
             return "Could not delete the account. Try again."
+        case .membershipRequired:
+            return "A second study group requires a 7 Degrees Membership."
+        case .hostingLimitReached:
+            return "You can host up to 2 active groups."
         case .validation(let message):
             return message
         }

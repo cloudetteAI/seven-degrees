@@ -13,6 +13,10 @@ struct RootView: View {
             }
         }
         .task { await model.refreshSession() }
+        .sheet(isPresented: $model.showPaywall) {
+            PaywallView()
+                .environmentObject(model)
+        }
         .alert("7 Degrees: AI Study Groups", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }

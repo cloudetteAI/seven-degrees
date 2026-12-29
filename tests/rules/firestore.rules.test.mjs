@@ -15,7 +15,8 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  where
+  where,
+  writeBatch
 } from "firebase/firestore";
 import { REPO_ROOT } from "../repo-path.mjs";
 import path from "node:path";
@@ -118,6 +119,10 @@ async function seed() {
     await setDoc(doc(db, "users", UIDS.owner, "private", "hosting"), {
       activeCount: 0,
       groupIds: []
+    });
+    await setDoc(doc(db, "users", UIDS.owner, "private", "activity"), {
+      activeCount: 1,
+      groupIds: [GROUP]
     });
     await setDoc(doc(db, "moderators", UIDS.admin), { moderator: true });
     await setDoc(doc(db, "groups", GROUP), groupDoc());
@@ -303,16 +308,77 @@ describe("users/{uid}/memberships", () => {
     await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.owner, "memberships", GROUP)));
   });
 
-  it("lets the owner create a membership and rejects another user", async () => {
-    await assertSucceeds(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "memberships", "group-new"), {
+  it("lets the owner create a first membership with activity and rejects another user", async () => {
+    const otherDb = dbFor("other");
+    const first = writeBatch(otherDb);
+    first.set(doc(otherDb, "users", UIDS.other, "private", "activity"), {
+      activeCount: 1,
+      groupIds: ["group-new"]
+    });
+    first.set(doc(otherDb, "users", UIDS.other, "memberships", "group-new"), {
       groupId: "group-new",
       role: "member",
       joinedAt: serverTimestamp()
-    }));
+    });
+    await assertSucceeds(first.commit());
     await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.owner, "memberships", "group-new"), {
       groupId: "group-new",
       role: "member",
       joinedAt: serverTimestamp()
+    }));
+  });
+
+  it("blocks a second active group unless membership is active", async () => {
+    const ownerDb = dbFor("owner");
+    const blocked = writeBatch(ownerDb);
+    blocked.set(doc(ownerDb, "users", UIDS.owner, "private", "activity"), {
+      activeCount: 2,
+      groupIds: [GROUP, "group-second"]
+    });
+    blocked.set(doc(ownerDb, "users", UIDS.owner, "memberships", "group-second"), {
+      groupId: "group-second",
+      role: "member",
+      joinedAt: serverTimestamp()
+    });
+    await assertFails(blocked.commit());
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "users", UIDS.owner, "private", "membership"), {
+        active: true,
+        productId: "com.aistudyhub.membership.monthly",
+        updatedAt: new Date()
+      });
+    });
+
+    const allowed = writeBatch(ownerDb);
+    allowed.set(doc(ownerDb, "users", UIDS.owner, "private", "activity"), {
+      activeCount: 2,
+      groupIds: [GROUP, "group-second"]
+    });
+    allowed.set(doc(ownerDb, "users", UIDS.owner, "memberships", "group-second"), {
+      groupId: "group-second",
+      role: "member",
+      joinedAt: serverTimestamp()
+    });
+    await assertSucceeds(allowed.commit());
+  });
+});
+
+describe("users/{uid}/private/membership", () => {
+  it("lets the owner read membership and rejects client writes", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "users", UIDS.owner, "private", "membership"), {
+        active: true,
+        productId: "com.aistudyhub.membership.annual",
+        updatedAt: new Date()
+      });
+    });
+    await assertSucceeds(getDoc(doc(dbFor("owner"), "users", UIDS.owner, "private", "membership")));
+    await assertFails(getDoc(doc(dbFor("other"), "users", UIDS.owner, "private", "membership")));
+    await assertFails(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "private", "membership"), {
+      active: true,
+      productId: "com.aistudyhub.membership.monthly",
+      updatedAt: serverTimestamp()
     }));
   });
 });

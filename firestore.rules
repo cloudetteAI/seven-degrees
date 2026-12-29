@@ -166,6 +166,41 @@ service cloud.firestore {
         );
     }
 
+    function membershipEntitlementPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid)/private/membership;
+    }
+
+    function activityPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid)/private/activity;
+    }
+
+    function paidMembershipActive() {
+      return exists(membershipEntitlementPath())
+        && get(membershipEntitlementPath()).data.active == true;
+    }
+
+    function activityCountBefore() {
+      return exists(activityPath())
+        && get(activityPath()).data.activeCount is int
+        ? get(activityPath()).data.activeCount
+        : 0;
+    }
+
+    function canJoinOrCreateGroup() {
+      return isSuperAdmin()
+        || paidMembershipActive()
+        || activityCountBefore() < 1;
+    }
+
+    function activityAdvancesFor(groupId) {
+      return existsAfter(activityPath())
+        && getAfter(activityPath()).data.activeCount is int
+        && getAfter(activityPath()).data.groupIds is list
+        && getAfter(activityPath()).data.groupIds.hasAny([groupId])
+        && getAfter(activityPath()).data.activeCount == activityCountBefore() + 1
+        && getAfter(activityPath()).data.activeCount == getAfter(activityPath()).data.groupIds.size();
+    }
+
     function hostedCountAfterCreate() {
       return isSuperAdmin()
         || (
@@ -529,7 +564,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['groupId', 'role', 'joinedAt'])
           && request.resource.data.groupId == groupId
           && request.resource.data.role in ['host', 'member']
-          && request.resource.data.joinedAt is timestamp;
+          && request.resource.data.joinedAt is timestamp
+          && canJoinOrCreateGroup()
+          && activityAdvancesFor(groupId);
         allow delete: if (signedIn() && request.auth.uid == userId)
           || isSuperAdmin()
           || isGroupHost(groupId);
@@ -548,7 +585,27 @@ service cloud.firestore {
           && request.resource.data.groupIds is list
           && request.resource.data.groupIds.size() <= 20
           && (isSuperAdmin() || request.resource.data.activeCount <= 2);
-        allow delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if verifiedEmail()
+          && request.auth.uid == userId
+          && docId == 'activity'
+          && request.resource.data.keys().hasOnly(['activeCount', 'groupIds'])
+          && request.resource.data.keys().hasAll(['activeCount', 'groupIds'])
+          && request.resource.data.activeCount is int
+          && request.resource.data.activeCount >= 0
+          && request.resource.data.activeCount <= 40
+          && request.resource.data.groupIds is list
+          && request.resource.data.groupIds.size() == request.resource.data.activeCount
+          && (
+            isSuperAdmin()
+            || paidMembershipActive()
+            || request.resource.data.activeCount <= 1
+            || (
+              resource != null
+              && request.resource.data.activeCount <= resource.data.activeCount
+            )
+          );
+        allow create, update, delete: if docId == 'membership' && false;
+        allow delete: if signedIn() && request.auth.uid == userId && docId != 'membership';
       }
     }
 
@@ -703,7 +760,8 @@ service cloud.firestore {
         || (resource.data.visibility == 'public' && resource.data.status in ['open', 'full']);
       allow create: if verifiedEmail()
         && validGroupCreate()
-        && hostedCountAfterCreate();
+        && hostedCountAfterCreate()
+        && canJoinOrCreateGroup();
       allow update: if isSuperAdmin() && hostGroupUpdate()
         || isGroupHost(groupId) && hostGroupUpdate()
         || joinCountUpdate() && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
@@ -727,6 +785,7 @@ service cloud.firestore {
         allow read: if isGroupMember(groupId) || isGroupHost(groupId) || isSuperAdmin();
         allow create: if verifiedEmail()
           && request.auth.uid == uid
+          && canJoinOrCreateGroup()
           && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'role', 'joinCode', 'joinedAt'])
           && request.resource.data.keys().hasAll(['uid', 'nickname', 'avatar', 'accentColor', 'role', 'joinCode', 'joinedAt'])
           && request.resource.data.uid == request.auth.uid

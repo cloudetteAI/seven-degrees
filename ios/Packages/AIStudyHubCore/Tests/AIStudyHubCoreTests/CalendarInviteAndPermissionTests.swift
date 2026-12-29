@@ -50,12 +50,13 @@ final class CalendarInviteAndPermissionTests: XCTestCase {
     func testInviteCodeGenerationAndValidation() {
         var generator = SeededGenerator(seed: 42)
         let code = InviteCode.generate(using: &generator)
-        XCTAssertEqual(code.count, 8)
+        XCTAssertEqual(code.count, 10)
         XCTAssertTrue(InviteCode.isValid(code))
-        XCTAssertTrue(InviteCode.isValid("genaled2"))
-        XCTAssertTrue(InviteCode.isValid("GENA-LED2"))
+        XCTAssertTrue(InviteCode.isValid("genaled222"))
+        XCTAssertTrue(InviteCode.isValid("GENA-LED222"))
         XCTAssertFalse(InviteCode.isValid("SHORT"))
         XCTAssertFalse(InviteCode.isValid("GENAI001"))
+        XCTAssertFalse(InviteCode.isValid("GENALED2"))
         XCTAssertFalse(InviteCode.isValid("!!!!!!!!"))
         XCTAssertTrue(InviteCode.isValid(SampleData.groupOne.inviteCode))
     }
@@ -81,6 +82,7 @@ final class CalendarInviteAndPermissionTests: XCTestCase {
 
     func testTwentyPersonCapEnforcement() async throws {
         let repo = MockStudyHubRepository(user: SampleData.demoMember, seeded: true)
+        await repo.setPaidMembership(true)
         do {
             _ = try await repo.joinPublicGroup(id: "group-azure-900")
             XCTFail("Full groups must reject joins")

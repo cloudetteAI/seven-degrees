@@ -2,7 +2,7 @@ import Foundation
 
 public enum InviteCode {
     public static let alphabet = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
-    public static let length = 8
+    public static let length = 10
 
     public static func generate(using generator: inout some RandomNumberGenerator) -> String {
         String((0..<length).map { _ in alphabet.randomElement(using: &generator)! })
@@ -22,7 +22,7 @@ public enum InviteCode {
 
     public static func isValid(_ raw: String) -> Bool {
         let code = normalize(raw)
-        guard code.count == length else { return false }
+        guard code.count >= 10 && code.count <= 12 else { return false }
         return code.allSatisfy { alphabet.contains($0) }
     }
 }
