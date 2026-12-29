@@ -99,18 +99,6 @@
     });
   }
 
-  function downloadFile(filename, content, type) {
-    var blob = new Blob([content], { type: type });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
-  }
-
   async function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
@@ -233,6 +221,24 @@
   function seedPreview() {
     var flagship = groupsApi().flagshipPreview("Host");
     var circle = previewCircle();
+    var hosted = {
+      id: "preview-hosted-circle",
+      name: "Honey Study Circle",
+      certId: "gcp-ace",
+      provider: "Google Cloud",
+      hostUid: "demo-bee",
+      hostDisplayName: "Bee",
+      visibility: "public",
+      inviteCode: "PREVIEW04A",
+      maxMembers: 8,
+      memberCount: 3,
+      startDate: "2027-01-20",
+      status: "open",
+      hostVideoCall: false,
+      callSchedule: null,
+      createdAt: "preview",
+      description: "A hosted demo group."
+    };
     var full = {
       id: "preview-full-circle",
       name: "Azure Security Sprint",
@@ -252,8 +258,8 @@
       description: "A small exam sprint."
     };
     if (!state.previewSeeded) {
-      state.groups = [flagship, circle, full];
-      state.myGroups = isSignedIn() ? [flagship, circle] : [];
+      state.groups = [flagship, circle, hosted, full];
+      state.myGroups = isSignedIn() ? [flagship, circle, hosted] : [];
       state.previewSeeded = true;
     }
     state.allGroups = isAdmin() ? (state.groups || []).slice() : [];
@@ -263,11 +269,13 @@
         groupId: group.id,
         courseId: group.certId,
         pace: group.certId === "genai-leader" ? "2-week" : "4-week",
-        role: group.hostUid === "super-admin" || group.id === groupsApi().FLAGSHIP_GROUP_ID ? "member" : "member",
+        role: group.hostUid === "demo-bee" ? "host" : "member",
         status: "active",
         enrolledAt: "2026-12-24T00:00:00Z",
-        schemaVersion: 2
+        schemaVersion: 2,
+        chatPostEmail: group.hostUid === "demo-bee" ? true : undefined
       };
+      if (state.memberships[group.id].chatPostEmail === undefined) delete state.memberships[group.id].chatPostEmail;
     });
   }
 
@@ -289,7 +297,61 @@
     payload.enrolledAt = fb.firestoreMod.serverTimestamp();
     var prior = existing || (state.memberships && group && state.memberships[group.id]) || null;
     if (prior && prior.finishStage) payload.finishStage = prior.finishStage;
+    if (role === "host") payload.chatPostEmail = !prior || prior.chatPostEmail !== false;
     return payload;
+  }
+
+  function chatPostEmailOn(groupId) {
+    var membership = state.memberships && state.memberships[groupId];
+    return !membership || membership.chatPostEmail !== false;
+  }
+
+  function chatPostEmailSwitch(group) {
+    var on = chatPostEmailOn(group.id);
+    var wrap = el("div", { className: "weekly-plan-email chat-post-email" });
+    wrap.appendChild(el("div", { className: "weekly-plan-email-copy" }, [
+      el("p", { className: "weekly-plan-email-label", id: "chat-post-email-label", text: "Email me when someone posts in the chat" }),
+      el("p", { className: "privacy-note", text: "Hosts get a short note with the group name, how many new posts there are, and a link back to the chat. Emails start soon." })
+    ]));
+    wrap.appendChild(el("button", {
+      type: "button",
+      className: "beta-switch",
+      "data-groups-action": "toggle-chat-post-email",
+      "data-group-id": group.id,
+      role: "switch",
+      "aria-checked": on ? "true" : "false",
+      "aria-labelledby": "chat-post-email-label"
+    }, [
+      el("span", { className: "beta-switch-track", "aria-hidden": "true" }, [
+        el("span", { className: "beta-switch-knob" })
+      ])
+    ]));
+    return wrap;
+  }
+
+  async function saveChatPostEmail(groupId, enabled) {
+    var user = session();
+    var group = state.activeGroup;
+    if (!user || !group || group.id !== groupId || group.hostUid !== user.uid) return;
+    if (previewMode()) {
+      state.memberships[groupId] = Object.assign({}, state.memberships[groupId] || {}, { chatPostEmail: enabled === true });
+      setFeedback(enabled ? "Chat emails are on. Emails start soon." : "Chat emails are off.");
+      render();
+      return;
+    }
+    var fb = firebase();
+    var membership = state.memberships[groupId] || {};
+    var payload = membershipWrite(group, "host", membership.pace || defaultPaceFor(group), fb, membership);
+    payload.enrolledAt = membership.enrolledAt || fb.firestoreMod.serverTimestamp();
+    payload.chatPostEmail = enabled === true;
+    try {
+      await fb.firestoreMod.setDoc(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId), payload);
+      state.memberships[groupId] = Object.assign({}, membership, { chatPostEmail: enabled === true });
+      setFeedback(enabled ? "Chat emails are on. Emails start soon." : "Chat emails are off.");
+    } catch (err) {
+      setFeedback("Could not save that chat email choice.");
+    }
+    render();
   }
 
   function occupancyNode(group) {
@@ -400,7 +462,7 @@
   async function loadMyGroups() {
     var user = session();
     if (!user) {
-      state.myGroups = [];
+      if (!isSignedIn()) state.myGroups = [];
       return;
     }
     if (previewMode()) {
@@ -409,37 +471,40 @@
     }
     var fb = firebase();
     var snap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "users", user.uid, "memberships"));
-    var ids = [];
     var memberships = {};
     snap.forEach(function (docSnap) {
-      ids.push(docSnap.id);
       memberships[docSnap.id] = docSnap.data() || {};
     });
-    var mine = [];
+    var groupsById = {};
+    var ids = Object.keys(memberships);
     for (var i = 0; i < ids.length; i += 1) {
+      var groupId = ids[i];
       try {
-        var groupSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", ids[i]));
+        var groupSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", groupId));
         if (groupSnap.exists()) {
           var group = groupFromSnap(groupSnap);
-          mine.push(group);
-          var membership = memberships[ids[i]] || {};
+          groupsById[groupId] = group;
+          var membership = memberships[groupId] || {};
           if (!membership.schemaVersion || membership.schemaVersion < 2 || !membership.enrolledAt) {
             try {
               await fb.firestoreMod.setDoc(
-                fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i]),
+                fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId),
                 membershipWrite(group, membership.role === "host" || group.hostUid === user.uid ? "host" : "member", membership.pace || defaultPaceFor(group), fb, membership)
               );
             } catch (migrateErr) {}
           }
-        } else {
-          try { await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i])); } catch (staleErr) {}
         }
       } catch (err) {
-        try { await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i])); } catch (staleErr) {}
+        /* Keep the membership even if the group document cannot be read. */
       }
     }
     state.memberships = memberships;
-    state.myGroups = mine;
+    state.myGroups = root.MyGroups && typeof root.MyGroups.groupsFromMemberships === "function"
+      ? root.MyGroups.groupsFromMemberships(memberships, groupsById, groupsApi())
+      : ids.map(function (id) { return groupsById[id] || { id: id, certId: (memberships[id] && memberships[id].courseId) || "genai-leader" }; });
+    for (var r = 0; r < ids.length; r += 1) {
+      try { await repairOwnMembership(ids[r]); } catch (repairErr) {}
+    }
     if (!state.activeGroupId) writeActiveGroupId(readActiveGroupId());
   }
 
@@ -673,7 +738,7 @@
       }
       state.memberships[previewGroup.id] = api.membershipPayload(previewGroup, previewGroup.hostUid === user.uid ? "host" : "member", pace || defaultPaceFor(previewGroup));
       state.memberships[previewGroup.id].enrolledAt = new Date().toISOString();
-      setFeedback("You're enrolled.");
+      setFeedback("You are a member of this group.");
       render();
       if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") root.StudyPace.syncCommit();
       return { groupId: previewGroup.id, pace: pace || defaultPaceFor(previewGroup) };
@@ -729,8 +794,11 @@
         tx.set(membershipRef, membershipWrite(data, "member", chosenPace, fb));
       });
     }
-    setFeedback("You're enrolled in this study group.");
     await refresh();
+    clearStaleEnrollFeedback();
+    if (isMemberOf(targetId)) setFeedback("You are a member of this group.");
+    else setFeedback("Enrollment did not finish. Try Yes, I'm in again.");
+    render();
     return { groupId: targetId, pace: pace };
   }
 
@@ -1049,10 +1117,11 @@
     tabs.forEach(function (tab) {
       nav.appendChild(el("button", {
         type: "button",
-        className: "btn btn-ghost groups-tab" + (state.tab === tab.id ? " is-selected" : ""),
+        className: "btn groups-tab" + (state.tab === tab.id ? " is-selected" : " btn-ghost"),
         "data-groups-action": "show-tab",
         "data-tab": tab.id,
         "aria-pressed": state.tab === tab.id ? "true" : "false",
+        "aria-current": state.tab === tab.id ? "page" : null,
         text: tab.label
       }));
     });
@@ -1071,42 +1140,94 @@
     }
   }
 
+  function paceLabelFor(group, membership) {
+    var cat = catalog();
+    var paceId = (membership && membership.pace) || defaultPaceFor(group);
+    var pace = cat && cat.getPace ? cat.getPace(paceId) : null;
+    return pace ? pace.label : "Pace pending";
+  }
+
+  function progressForGroup(group) {
+    if (!group || group.certId !== "genai-leader") return null;
+    if (root.CourseApp && typeof root.CourseApp.getProgressView === "function") {
+      return Number(root.CourseApp.getProgressView().percent) || 0;
+    }
+    return 0;
+  }
+
+  function renderMineBubble(group) {
+    var membership = state.memberships[group.id] || group.membership || {};
+    var current = group.id === readActiveGroupId();
+    var progress = progressForGroup(group);
+    var bubble = el("article", {
+      className: "my-group-bubble" + (current ? " is-current" : ""),
+      "data-group-id": group.id
+    });
+    var open = el("button", {
+      type: "button",
+      className: "my-group-bubble-main",
+      "data-groups-action": "open-group",
+      "data-group-id": group.id,
+      "aria-label": "Open " + (group.name || "study group") + " in Hub"
+    });
+    var head = el("div", { className: "my-group-bubble-head" }, [
+      el("p", { className: "section-kicker", text: certName(group.certId) }),
+      current ? el("span", { className: "current-chip", text: "Current" }) : null
+    ]);
+    open.appendChild(head);
+    open.appendChild(el("h3", { text: group.name || "Study group" }));
+    open.appendChild(el("span", { className: "pace-pill", text: paceLabelFor(group, membership) }));
+    open.appendChild(el("p", { className: "group-meta", text: formatEnrolledAt(membership.enrolledAt || membership.joinedAt) }));
+    open.appendChild(occupancyNode(group));
+    if (progress != null) {
+      var meter = el("div", { className: "my-group-progress" }, [
+        el("p", { className: "group-meta", text: "Progress " + progress + "%" })
+      ]);
+      var bar = el("div", { className: "enroll-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(progress) });
+      var fill = el("span", { className: "enroll-bar-fill" });
+      fill.style.width = progress + "%";
+      bar.appendChild(fill);
+      meter.appendChild(bar);
+      open.appendChild(meter);
+    } else {
+      open.appendChild(el("p", { className: "group-meta", text: "Open Hub to track progress" }));
+    }
+    bubble.appendChild(open);
+    var host = session() && group.hostUid === session().uid;
+    bubble.appendChild(el("button", {
+      type: "button",
+      className: host && groupsApi().memberCountOf(group) > 1 ? "btn btn-danger" : "btn btn-ghost",
+      "data-groups-action": host && groupsApi().memberCountOf(group) > 1 ? "delete-group" : "leave-group",
+      "data-group-id": group.id,
+      text: host && groupsApi().memberCountOf(group) > 1 ? "Delete group" : (host ? "Leave and delete group" : "Leave group")
+    }));
+    return bubble;
+  }
+
   function renderMine(rootNode) {
     rootNode.appendChild(el("h2", { text: "My groups" }));
-    rootNode.appendChild(el("p", { className: "section-copy", text: "Your enrollments, with course, pace, enrolled date, and group size." }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Your enrolled courses and study groups. Tap a bubble to open it in Hub." }));
     if (!isSignedIn()) {
       rootNode.appendChild(el("p", { className: "empty-state", text: "Sign in with Google to see your study groups." }));
       return;
     }
     if (!state.myGroups.length) {
-      rootNode.appendChild(el("p", { className: "empty-state", text: "You have not enrolled in a study group yet. Pick a group, then tap Yes, I'm in." }));
+      var empty = el("div", { className: "my-groups-empty" }, [
+        el("p", { className: "empty-state", text: "You have not enrolled in a study group yet. Pick a group, then tap Yes, I'm in." }),
+        el("div", { className: "landing-hero-actions" }, [
+          el("button", { type: "button", className: "btn btn-primary", "data-groups-action": "show-tab", "data-tab": "browse", text: "Browse open groups" }),
+          el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "show-tab", "data-tab": "join", text: "Join by invite" })
+        ])
+      ]);
+      rootNode.appendChild(empty);
       return;
     }
-    var grid = el("div", { className: "group-grid" });
+    if (state.feedback === "You're enrolled in this study group." || state.feedback === "You're enrolled.") {
+      state.feedback = "";
+    }
+    var grid = el("div", { className: "my-group-bubbles" });
     state.myGroups.forEach(function (group) {
-      var membership = state.memberships[group.id] || {};
-      var card = renderGroupCard(group);
-      card.appendChild(el("p", { className: "group-meta", text: certName(group.certId) + " · " + (membership.pace || "pace pending") }));
-      card.appendChild(el("p", { className: "group-meta", text: formatEnrolledAt(membership.enrolledAt || membership.joinedAt) }));
-      var host = session() && group.hostUid === session().uid;
-      if (host && groupsApi().memberCountOf(group) > 1) {
-        card.appendChild(el("button", {
-          type: "button",
-          className: "btn btn-danger",
-          "data-groups-action": "delete-group",
-          "data-group-id": group.id,
-          text: "Delete group"
-        }));
-      } else {
-        card.appendChild(el("button", {
-          type: "button",
-          className: "btn btn-ghost",
-          "data-groups-action": "leave-group",
-          "data-group-id": group.id,
-          text: host ? "Leave and delete group" : "Leave group"
-        }));
-      }
-      grid.appendChild(card);
+      grid.appendChild(renderMineBubble(group));
     });
     rootNode.appendChild(grid);
   }
@@ -1310,11 +1431,12 @@
     view.appendChild(paceRow);
     var plan = currentPlan();
     var exportRow = el("div", { className: "invite-actions" }, [
-      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-plan", text: "Copy plan" }),
-      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "download-plan", text: "Download plan" }),
-      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "download-ics", text: "Add to calendar" })
+      el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-plan", text: "Copy plan" })
     ]);
     view.appendChild(exportRow);
+    if (platform() && typeof platform().weeklyPlanEmailCard === "function") {
+      view.appendChild(platform().weeklyPlanEmailCard("group"));
+    }
     var grid = el("div", { className: "plan-grid" });
     (plan && plan.weeks || []).forEach(function (week) {
       var list = el("ul", { className: "hours-list" });
@@ -1419,6 +1541,7 @@
       form.appendChild(el("p", { className: "group-meta", text: "Invite code: " + (group.inviteCode || "") }));
       form.appendChild(el("button", { type: "submit", className: "btn btn-primary", text: "Save group details" }));
       host.appendChild(form);
+      if (user && group.hostUid === user.uid) host.appendChild(chatPostEmailSwitch(group));
       host.appendChild(el("div", { className: "invite-actions" }, [
         el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }),
         el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "rotate-invite", "data-group-id": group.id, text: "Rotate invite code" }),
@@ -1434,7 +1557,65 @@
   }
 
   function isMemberOf(groupId) {
-    return (state.myGroups || []).some(function (group) { return group && group.id === groupId; });
+    var user = session();
+    if (root.MyGroups && typeof root.MyGroups.isEnrolled === "function") {
+      return root.MyGroups.isEnrolled(state.myGroups, groupId, state.memberships, state.members, user && user.uid);
+    }
+    return (state.myGroups || []).some(function (group) { return group && group.id === groupId; })
+      || Boolean(state.memberships && state.memberships[groupId]);
+  }
+
+  function clearStaleEnrollFeedback() {
+    if (state.feedback === "You're enrolled in this study group." || state.feedback === "You're enrolled.") {
+      state.feedback = "";
+    }
+  }
+
+  async function repairOwnMembership(groupId) {
+    var user = session();
+    if (!user || previewMode() || !groupId) return;
+    var fb = firebase();
+    var membershipRef = fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId);
+    var memberRef = fb.firestoreMod.doc(fb.db, "groups", groupId, "members", user.uid);
+    var groupRef = fb.firestoreMod.doc(fb.db, "groups", groupId);
+    var membershipSnap = null;
+    var memberSnap = null;
+    var groupSnap = null;
+    try { membershipSnap = await fb.firestoreMod.getDoc(membershipRef); } catch (err) { membershipSnap = null; }
+    try { memberSnap = await fb.firestoreMod.getDoc(memberRef); } catch (err) { memberSnap = null; }
+    try { groupSnap = await fb.firestoreMod.getDoc(groupRef); } catch (err) { groupSnap = null; }
+    var hasMembership = Boolean(membershipSnap && membershipSnap.exists());
+    var hasMember = Boolean(memberSnap && memberSnap.exists());
+    var group = groupSnap && groupSnap.exists() ? groupFromSnap(groupSnap) : null;
+    var status = root.MyGroups && root.MyGroups.membershipState
+      ? root.MyGroups.membershipState(hasMembership, hasMember)
+      : (hasMembership && hasMember ? "enrolled" : "none");
+    if (status === "repair-membership" && hasMember) {
+      try {
+        await fb.firestoreMod.setDoc(membershipRef, membershipWrite(group || { id: groupId, certId: "genai-leader" }, "member", defaultPaceFor(group), fb));
+      } catch (err) {}
+      return;
+    }
+    if (status !== "repair-member" || !group || group.visibility !== "public") return;
+    var api = groupsApi();
+    if (!api.canJoinGroup(group).ok) return;
+    var next = api.nextMemberCount(group.memberCount, 1, api.groupCap(group));
+    if (!next.ok) return;
+    var memberPayload = {
+      uid: user.uid,
+      nickname: profile().nickname || "Study",
+      avatar: profile().avatarId || "owl",
+      accentColor: profile().accentColor || "teal",
+      role: "member",
+      joinCode: group.inviteCode || "",
+      joinedAt: fb.firestoreMod.serverTimestamp()
+    };
+    try {
+      var batch = fb.firestoreMod.writeBatch(fb.db);
+      batch.set(memberRef, memberPayload);
+      batch.update(groupRef, { memberCount: next.memberCount, status: next.status });
+      await batch.commit();
+    } catch (err) {}
   }
 
   function renderHostControls(rootNode, group, prefix) {
@@ -1487,6 +1668,7 @@
     form.appendChild(el("p", { className: "group-meta", text: "Invite code: " + (group.inviteCode || "") }));
     form.appendChild(el("button", { type: "submit", className: "btn btn-primary", text: "Save group details" }));
     host.appendChild(form);
+    if (session() && group.hostUid === session().uid) host.appendChild(chatPostEmailSwitch(group));
     host.appendChild(el("div", { className: "invite-actions" }, [
       el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }),
       el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "rotate-invite", "data-group-id": group.id, text: "Rotate invite code" }),
@@ -1523,6 +1705,7 @@
     var status = !user
       ? "You are browsing without an account."
       : (isHost ? "You host this group." : (member ? "You are a member of this group." : (isAdmin() ? "You are viewing this group as Super Admin." : "You are not a member of this group.")));
+    clearStaleEnrollFeedback();
     view.appendChild(el("p", { className: "section-copy", text: status }));
     var details = el("section", { className: "card" }, [
       el("h2", { text: "Group details" }),
@@ -1720,8 +1903,6 @@
       el("p", { className: "section-copy", "data-commit-done-copy": true, text: "Your study plan is ready." }),
       el("div", { className: "commit-actions" }, [
         el("a", { className: "btn btn-primary", "data-commit-mailto": true, href: "mailto:", text: "Open study plan email" }),
-        el("button", { type: "button", className: "btn btn-ghost", "data-pace-action": "download-txt", text: "Download plan" }),
-        el("button", { type: "button", className: "btn btn-ghost", "data-pace-action": "download-ics", text: "Add to calendar" }),
         el("button", { type: "button", className: "btn btn-ghost", "data-commit-action": "leave", "data-commit-leave": true, text: "Leave group" })
       ])
     ]);
@@ -1754,16 +1935,20 @@
       ]));
     }
     var cert = cat.getCert(group.certId);
-    if (cert && cert.platformUrl) {
-      rootNode.appendChild(el("section", { className: "card" }, [
-        el("h2", { text: "Official training" }),
+    var official = root.CourseOfficialLink && typeof root.CourseOfficialLink.officialCourseLink === "function"
+      ? root.CourseOfficialLink.officialCourseLink({ cert: cert })
+      : null;
+    if (cert && official && official.href) {
+      rootNode.appendChild(el("section", { className: "card course-facts" }, [
+        el("h2", { text: "Course details" }),
+        el("p", { className: "section-copy", text: official.note }),
         el("p", { className: "section-copy", text: cert.summary || cert.name }),
         el("a", {
-          className: "btn btn-primary",
-          href: cert.platformUrl,
+          className: "btn btn-primary course-facts-link",
+          href: official.href,
           target: "_blank",
           rel: "noopener noreferrer",
-          text: "Open " + cert.platformName
+          text: official.label
         })
       ]));
     }
@@ -1916,7 +2101,7 @@
       await loadMyGroups();
       await loadAllGroups();
     } catch (err) {
-      seedPreview();
+      if (previewMode()) seedPreview();
     }
     if (!state.activeGroupId) writeActiveGroupId(readActiveGroupId());
     try { await loadGroupDetail(state.activeGroupId); } catch (err) {}
@@ -2122,16 +2307,6 @@
         setFeedback("Study plan copied.");
       } catch (err) { setFeedback("Could not copy the study plan."); }
     }
-    if (action === "download-plan") {
-      var plan = currentPlan();
-      downloadFile("ai-study-hub-plan.txt", catalog().planText(plan), "text/plain;charset=utf-8");
-      setFeedback("Plan downloaded as a text file.");
-    }
-    if (action === "download-ics") {
-      var icsPlan = currentPlan();
-      downloadFile("ai-study-hub-plan.ics", catalog().planIcs(icsPlan), "text/calendar;charset=utf-8");
-      setFeedback("Calendar file downloaded.");
-    }
     if (action === "rotate-invite") rotateInvite(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
     if (action === "archive-group") archiveGroup(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
     if (action === "remove-member") removeMember(state.activeGroup && state.activeGroup.id, target.getAttribute("data-uid"));
@@ -2148,6 +2323,12 @@
         chip.classList.toggle("is-selected", selected);
         chip.setAttribute("aria-pressed", selected ? "true" : "false");
       });
+    }
+    if (action === "toggle-chat-post-email") {
+      var chatGroupId = target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id);
+      var nextOn = target.getAttribute("aria-checked") !== "true";
+      try { await saveChatPostEmail(chatGroupId, nextOn); } catch (err) { setFeedback("Could not save that chat email choice."); }
+      return;
     }
     if (action === "copy-invite") {
       var group = state.activeGroup;

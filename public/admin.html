@@ -9,30 +9,35 @@
   <title>Admin · 7 Degrees (Beta)</title>
   <meta name="theme-color" content="#e8b93a">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261229e">
-  <script src="js/redirect.js?v=20261229e"></script>
-  <script type="module" src="js/firebase-init.js?v=20261229e"></script>
-  <script src="js/cert-catalog.js?v=20261229e" defer></script>
-  <script src="js/groups.js?v=20261229e" defer></script>
-  <script src="js/admin.js?v=20261229e" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261229g">
+  <script src="js/redirect.js?v=20261229g"></script>
+  <script type="module" src="js/firebase-init.js?v=20261229g"></script>
+  <script src="js/cert-catalog.js?v=20261229g" defer></script>
+  <script src="js/groups.js?v=20261229g" defer></script>
+  <script src="js/admin.js?v=20261229g" defer></script>
 </head>
 <body class="privacy-page">
   <a class="skip-link" href="#admin-main">Skip to admin console</a>
   <div class="platform-top">
-    <a class="platform-brand brand-home" href="index.html" aria-label="7 Degrees: AI Study Groups, beta">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 64 64" focusable="false">
-          <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
-          <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
-          <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
-        </svg>
-      </span>
-      <span class="brand-copy">
-        <strong>7 Degrees: AI Study Groups</strong>
-        <span class="beta-badge" aria-hidden="true">Beta</span>
-      </span>
-    </a>
-    <div class="auth-actions" id="admin-auth"></div>
+    <div class="brand-bar">
+      <a class="platform-brand brand-home" href="index.html" aria-label="7 Degrees: AI Study Groups, beta">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" focusable="false">
+            <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
+            <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
+            <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>7 Degrees</strong>
+          <span class="brand-subtitle">AI Study Groups</span>
+          <span class="beta-badge" aria-hidden="true">Beta</span>
+        </span>
+      </a>
+    </div>
+    <div class="header-controls">
+      <div class="auth-actions" id="admin-auth"></div>
+    </div>
   </div>
 
   <main class="admin-shell" id="admin-main">

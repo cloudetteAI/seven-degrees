@@ -87,7 +87,8 @@
 
   function planLines(pace) {
     var lines = [
-      "7 Degrees: AI Study Groups",
+      "7 Degrees",
+      "AI Study Groups",
       "Currently studying for: Google Cloud Generative AI Leader",
       "Selected pace: " + pace.label + " (" + pace.hoursLabel + ")",
       "Kickoff: December 24, 2026",
@@ -149,71 +150,6 @@
       "",
       "Six degrees separate us. The seventh is the one where we learn together."
     ].join("\n");
-  }
-
-  function icsEscape(value) {
-    return String(value || "")
-      .replace(/\\/g, "\\\\")
-      .replace(/\n/g, "\\n")
-      .replace(/,/g, "\\,")
-      .replace(/;/g, "\\;");
-  }
-
-  function icsEvent(uid, start, end, title, description) {
-    return [
-      "BEGIN:VEVENT",
-      "UID:" + uid,
-      "DTSTAMP:20261224T000000Z",
-      "DTSTART;VALUE=DATE:" + start,
-      "DTEND;VALUE=DATE:" + end,
-      "SUMMARY:" + icsEscape(title),
-      "DESCRIPTION:" + icsEscape(description),
-      "END:VEVENT"
-    ].join("\r\n");
-  }
-
-  function planIcs(pace) {
-    pace = pace || currentPace();
-    var events = [];
-    (pace.calendar.weeks || []).forEach(function (week, index) {
-      events.push(icsEvent(
-        "ai-study-group-" + pace.id + "-week-" + (index + 1) + "@local",
-        week.start,
-        week.end,
-        week.title,
-        planText(pace)
-      ));
-    });
-    if (pace.calendar.zoom) {
-      events.push(icsEvent(
-        "ai-study-group-" + pace.id + "-zoom@local",
-        pace.calendar.zoom.start,
-        pace.calendar.zoom.end,
-        pace.calendar.zoom.title,
-        ZOOM_OPTIONS.join("\n")
-      ));
-    }
-    return [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//7 Degrees: AI Study Groups//Plan//EN",
-      "CALSCALE:GREGORIAN",
-      events.join("\r\n"),
-      "END:VCALENDAR",
-      ""
-    ].join("\r\n");
-  }
-
-  function downloadFile(filename, content, type) {
-    var blob = new Blob([content], { type: type });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
   }
 
   function looksLikeEmail(value) {
@@ -524,18 +460,6 @@
     }
   }
 
-  function downloadTxt() {
-    var pace = currentPace();
-    downloadFile("ai-study-group-" + pace.id + "-plan.txt", planText(pace), "text/plain;charset=utf-8");
-    setFeedback("Plan downloaded as a text file.");
-  }
-
-  function downloadIcs() {
-    var pace = currentPace();
-    downloadFile("ai-study-group-" + pace.id + "-plan.ics", planIcs(pace), "text/calendar;charset=utf-8");
-    setFeedback("Calendar file downloaded. Weekly study blocks start December 24, 2026.");
-  }
-
   function onClick(event) {
     var paceButton = event.target.closest("[data-pace-choice]");
     if (paceButton) {
@@ -564,8 +488,6 @@
     if (!actionNode) return;
     var action = actionNode.getAttribute("data-pace-action");
     if (action === "copy-plan") copyPlan();
-    if (action === "download-txt") downloadTxt();
-    if (action === "download-ics") downloadIcs();
   }
 
   function onSubmit(event) {
