@@ -333,7 +333,7 @@
   function planText(plan) {
     if (!plan) return "";
     var lines = [
-      "AI Study Hub",
+      "7 Degrees: AI Study Groups",
       "Group: " + plan.groupName,
       "Certification: " + plan.cert.name,
       "Provider: " + plan.cert.provider,
@@ -391,7 +391,7 @@
           "DTSTART:" + start,
           "DTEND:" + end,
           "SUMMARY:" + icsEscape((plan.groupName || plan.cert.name) + " · Sunday video call"),
-          "DESCRIPTION:" + icsEscape("Biweekly Sunday study call. Open the group in AI Study Hub for the member meeting link."),
+          "DESCRIPTION:" + icsEscape("Biweekly Sunday study call. Open the group in 7 Degrees: AI Study Groups for the member meeting link."),
           "END:VEVENT"
         ].join("\r\n"));
       });
@@ -399,7 +399,7 @@
     return [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//AI Study Hub//Group Plan//EN",
+      "PRODID:-//7 Degrees: AI Study Groups//Group Plan//EN",
       "CALSCALE:GREGORIAN",
       events.join("\r\n"),
       "END:VCALENDAR",

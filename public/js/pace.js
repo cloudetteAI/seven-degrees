@@ -15,8 +15,8 @@
     "Trust the work you already put in, then do today's work."
   ];
   var ZOOM_OPTIONS = [
-    "Women & Wine Zoom #1: early January, in two weeks (2-week pace)",
-    "Women & Wine Zoom #2: end of January (4-week pace)"
+    "Study Zoom #1: early January, in two weeks (2-week pace)",
+    "Study Zoom #2: end of January (4-week pace)"
   ];
 
   function data() {
@@ -87,7 +87,7 @@
 
   function planLines(pace) {
     var lines = [
-      "AI Study Group",
+      "7 Degrees: AI Study Groups",
       "Currently studying for: Google Cloud Generative AI Leader",
       "Selected pace: " + pace.label + " (" + pace.hoursLabel + ")",
       "Kickoff: December 24, 2026",
@@ -102,9 +102,9 @@
       lines.push("  " + (week.summary || week.skillsLabel || ""));
     });
     lines.push("");
-    lines.push("Women & Wine Zoom options");
+    lines.push("Study Zoom options");
     ZOOM_OPTIONS.forEach(function (item) { lines.push("- " + item); });
-    lines.push("Your selected pace uses: " + (pace.prepCall && pace.prepCall.title ? pace.prepCall.title : "Women & Wine"));
+    lines.push("Your selected pace uses: " + (pace.prepCall && pace.prepCall.title ? pace.prepCall.title : "Study Zoom"));
     lines.push("");
     lines.push("Google Skills path: " + ((data().skills && data().skills.pathUrl) || "https://www.skills.google/paths/1951"));
     courseLinks().forEach(function (line) { lines.push(line); });
@@ -125,21 +125,29 @@
     return [
       quote || randomCoachQuote(),
       "",
+      "Study AI, cloud & tech certs together.",
+      "",
       planText(pace),
       "",
-      "Want to stop weekly reminders? Reply to this email and we'll take you off the list."
+      "Want to stop weekly reminders? Reply to this email and we'll take you off the list.",
+      "",
+      "Six degrees separate us. The seventh is the one where we learn together."
     ].join("\n");
   }
 
   function reminderEmailBody(pace, quote) {
     return [
-      "Your weekly AI Study Group reminder.",
+      "Your weekly 7 Degrees reminder.",
+      "",
+      "Study AI, cloud & tech certs together.",
       "",
       quote || randomCoachQuote(),
       "",
       planText(pace),
       "",
-      "Want to stop these emails? Reply and we'll take you off the list."
+      "Want to stop these emails? Reply and we'll take you off the list.",
+      "",
+      "Six degrees separate us. The seventh is the one where we learn together."
     ].join("\n");
   }
 
@@ -188,7 +196,7 @@
     return [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//AI Study Group//Plan//EN",
+      "PRODID:-//7 Degrees: AI Study Groups//Plan//EN",
       "CALSCALE:GREGORIAN",
       events.join("\r\n"),
       "END:VCALENDAR",
@@ -249,7 +257,7 @@
 
   function mailtoHref(email, pace, quote) {
     return "mailto:" + (email ? encodeURIComponent(email) : "") +
-      "?subject=" + encodeURIComponent("My AI Study Group plan · " + pace.label) +
+      "?subject=" + encodeURIComponent("My 7 Degrees plan · " + pace.label) +
       "&body=" + encodeURIComponent(emailPlanBody(pace, quote));
   }
 
@@ -408,13 +416,13 @@
         if (week.id === "week-1" && pace.id === "2-week") items.push("Domain review and practice");
         if (week.id === "week-2" && pace.id === "2-week") {
           items.push("Practice quizzes and flashcards for weak areas");
-          items.push("Women & Wine Zoom #1 · early January");
+          items.push("Study Zoom #1 · early January");
         }
         if (week.id === "week-2" && pace.id === "4-week") items.push("Domain review and flashcards");
         if (week.id === "week-3") items.push("Practice quizzes");
         if (week.id === "week-4") {
           items.push("Weak-area drills");
-          items.push("Women & Wine Zoom #2 · end of January");
+          items.push("Study Zoom #2 · end of January");
         }
         var list = el("ul", { className: "hours-list" });
         items.forEach(function (item) {

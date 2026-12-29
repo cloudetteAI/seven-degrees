@@ -110,7 +110,7 @@ final class CatalogAndPlanTests: XCTestCase {
             startDate: SampleData.date(2026, 12, 24)
         )
         let text = StudyPlanGenerator.planText(plan, groupName: SampleData.groupOne.name)
-        XCTAssertTrue(text.contains("AI Study Group"))
+        XCTAssertTrue(text.contains("7 Degrees: AI Study Groups"))
         XCTAssertTrue(text.contains("Study Group Practice Pre-Test"))
         XCTAssertTrue(text.contains("Google Cloud Generative AI Leader"))
     }

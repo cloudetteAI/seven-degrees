@@ -1667,6 +1667,14 @@
       toggleExpectCard(expect);
       return;
     }
+    var whyDegrees = event.target.closest("[data-why-degrees]");
+    if (whyDegrees) {
+      var copy = document.getElementById("why-degrees-copy");
+      var open = whyDegrees.getAttribute("aria-expanded") !== "true";
+      whyDegrees.setAttribute("aria-expanded", open ? "true" : "false");
+      if (copy) copy.hidden = !open;
+      return;
+    }
     var scrollTarget = event.target.closest("[data-home-scroll]");
     if (scrollTarget) {
       var section = document.getElementById(scrollTarget.getAttribute("data-home-scroll"));

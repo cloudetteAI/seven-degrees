@@ -1,4 +1,4 @@
-# AI Study Hub data map
+# 7 Degrees: AI Study Groups data map
 
 This map lists stored fields from the current web client, iOS client, and `firestore.rules`. Classification stays Low unless a field is contact data.
 

@@ -16,7 +16,7 @@ struct AuthView: View {
                     Text(HubBrand.appName)
                         .font(.largeTitle.bold())
                         .foregroundStyle(.white)
-                    Text("Study together with the \(HubBrand.communityName).")
+                    Text(HubBrand.tagline)
                         .foregroundStyle(HubTheme.cream)
 
                     VStack(spacing: 12) {

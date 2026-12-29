@@ -403,12 +403,13 @@ describe("Do you want to commit UI", () => {
     assert.equal(app.document.note.hidden, false);
     assert.equal(JSON.parse(app.localStorage.getItem("studyGroup.commit.v1")).status, "dismissed");
 
-    const pace = { id: "4-week", label: "4-Week Pace", hoursLabel: "~2 hrs/week", weeks: [], prepCall: { title: "Women & Wine" } };
+    const pace = { id: "4-week", label: "4-Week Pace", hoursLabel: "~2 hrs/week", weeks: [], prepCall: { title: "Study Zoom" } };
     const quote = app.sandbox.StudyPace.coachQuotes[0];
     const welcome = app.sandbox.StudyPace.emailPlanBody(pace, quote);
     const reminder = app.sandbox.StudyPace.reminderEmailBody(pace, quote);
     assert.match(welcome, new RegExp(quote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    assert.match(reminder, /weekly AI Study Group reminder/);
+    assert.match(reminder, /weekly 7 Degrees reminder/);
+    assert.match(welcome, /7 Degrees: AI Study Groups/);
     assert.match(reminder, /4-Week Pace/);
     assert.ok(app.sandbox.StudyPace.coachQuotes.length >= 4);
     assert.match(read("js/platform.js"), /collection\(fb\.db, "commitments"\)/);

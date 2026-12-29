@@ -22,26 +22,39 @@ function userWriteAllowed(rules, { authUid, docUid, existing, next, requestTime 
 }
 
 describe("Beta tester opt-in", () => {
-  it("adds header, home CTA, toggle sheet, and privacy copy", () => {
+  it("puts a Beta tester switch in the user menu and keeps privacy copy", () => {
     const html = read("index.html");
     const css = read("styles.css");
     const platform = read("js/platform.js");
     const privacy = read("privacy.html");
-    assert.match(html, /Register to be a beta tester/);
-    assert.match(html, /id="beta-tester-dialog"/);
-    assert.match(html, /Beta tester — OK to contact me about updates and feedback/);
-    assert.match(html, /We'll only use your account email to contact you about AI Study Hub beta/);
-    assert.match(html, /id="beta-tester-toggle"/);
-    assert.match(html, /data-platform="open-beta-tester"/);
+    assert.doesNotMatch(html, /Register to be a beta tester/);
+    assert.doesNotMatch(html, /id="beta-tester-dialog"/);
+    assert.doesNotMatch(html, /data-platform="open-beta-tester"/);
+    assert.doesNotMatch(html, /Beta tester — OK to contact me about updates and feedback/);
     assert.match(html, /id="beta-toast"/);
-    assert.match(css, /\.beta-tester-link/);
-    assert.match(css, /@media \(max-width: 759px\) \{[\s\S]*\.beta-tester-link \{[\s\S]*display: none/);
-    assert.match(platform, /open-beta-tester/);
+    assert.doesNotMatch(css, /\.beta-tester-link/);
+    assert.doesNotMatch(css, /\.beta-home-cta/);
+    assert.doesNotMatch(css, /\.beta-toggle-row/);
+    assert.match(css, /\.user-menu-beta \{[\s\S]*min-height: 44px/);
+    assert.match(css, /\.beta-switch \{[\s\S]*min-width: 44px/);
+    assert.match(css, /\.beta-switch \{[\s\S]*min-height: 44px/);
+    assert.match(css, /\.beta-switch\[aria-checked="true"\] \.beta-switch-track \{[\s\S]*background: #e0b03a/);
+    assert.match(platform, /text: "Beta tester"/);
+    assert.match(platform, /role: "switch"/);
+    assert.match(platform, /"aria-checked": on \? "true" : "false"/);
+    assert.match(platform, /"aria-labelledby": "beta-tester-label"/);
+    assert.match(platform, /toggle-beta-tester/);
+    assert.match(platform, /saveBetaTester\(next\)/);
+    assert.match(platform, /syncBetaTesterSwitch\(\)/);
+    assert.match(platform, /if \(state\.session\) menuItems\.push\(betaTesterSwitchNode\(\)\)/);
+    assert.doesNotMatch(platform, /open-beta-tester/);
+    assert.doesNotMatch(platform, /beta-tester-dialog/);
     assert.match(platform, /betaTesterSince/);
     assert.match(platform, /betaTesterOptOutAt/);
     assert.match(platform, /updateDoc/);
     assert.match(platform, /merge: true/);
-    assert.match(privacy, /beta tester/);
+    assert.match(privacy, /If you turn on Beta tester/);
+    assert.match(privacy, /You can turn it off anytime/);
   });
 
   it("keeps beta writes on the signed-in user's own doc with typed fields", () => {

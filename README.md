@@ -1,4 +1,4 @@
-# AI Study Hub
+# 7 Degrees: AI Study Groups
 
 Mobile-first multi-group study hub. **Home** is the Explore and welcome page: it explains the app, shows what to expect, and lists public groups. **Hub** is your personal study space for the group selected in the top-bar Study Group dropdown. **Group #1** stays Google Cloud Generative AI Leader, including the weekly Google Skills syllabus, exam domains, practice quiz, and flashcards. Signed-in members can also browse public groups, join with an invite code, or create a group from the preset certification catalog.
 
