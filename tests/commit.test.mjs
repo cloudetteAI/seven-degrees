@@ -186,7 +186,7 @@ function loadPaceApp({ storage, document, saveCommitment, signedIn = true, sessi
     console,
     localStorage,
     document: doc,
-    location: { pathname: "/", origin: "http://localhost", href: "http://localhost/" },
+    location: { pathname: "/", origin: "http://localhost", href: "http://localhost/", search: "" },
     COURSE_DATA: {
       paces: {
         "2-week": { id: "2-week", label: "2-Week Pace", hoursLabel: "~4 hrs/week", weeks: [], calendar: { weeks: [] }, heroLead: "", planCopy: "" },
@@ -212,6 +212,17 @@ function loadPaceApp({ storage, document, saveCommitment, signedIn = true, sessi
         if (typeof saveCommitment === "function") return saveCommitment(details);
         return details;
       }
+    },
+    StudyGroupsUi: {
+      state: { activeGroup: { id: "genai-leader", certId: "genai-leader" }, selectedPace: "2-week", myGroups: [] },
+      activeGroupId() { return "genai-leader"; },
+      isMemberOf() { return saved.length > 0; },
+      async enrollInGroup(groupId, pace) {
+        saved.push({ groupId, pace });
+        this.state.myGroups = [{ id: groupId }];
+        return { groupId, pace };
+      },
+      requestLeave() {}
     },
     StudyFirebaseReady: Promise.resolve({}),
     StudyFirebase: {}
@@ -279,57 +290,14 @@ function commitmentCreateAllowed(rules, data, auth) {
 describe("Commitments Firestore rules", () => {
   const rules = read("firestore.rules");
 
-  it("lets a signed-in user with a matching verified email create a strictly validated commitment", () => {
-    assert.match(rules, /match \/commitments\/\{commitmentId\}/);
-    assert.match(rules, /function validCommitmentCreate\(\)/);
-    assert.match(rules, /function validCommitmentEmail\(value\)/);
-    assert.match(rules, /value\.size\(\) >= 5/);
-    assert.match(rules, /value\.size\(\) <= 160/);
-    assert.match(rules, /value\.matches\('\^\[\^\\\\s@\]\+@\[\^\\\\s@\]\+\\\\\.\[\^\\\\s@\]\+\$'\)/);
-    assert.match(rules, /keys\(\)\.hasOnly\(\['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt', 'uid', 'nickname'\]\)/);
-    assert.match(rules, /keys\(\)\.hasAll\(\['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt', 'uid'\]\)/);
-    assert.match(rules, /request\.resource\.data\.email\.lower\(\) == request\.auth\.token\.email\.lower\(\)/);
-    assert.match(rules, /request\.resource\.data\.uid == request\.auth\.uid/);
-    assert.match(rules, /validPace\(request\.resource\.data\.pace\)/);
-    assert.match(rules, /request\.resource\.data\.courseId == 'genai-leader'/);
-    assert.match(rules, /request\.resource\.data\.active == true/);
-    assert.match(rules, /request\.resource\.data\.welcomeEmailSent == false/);
-    assert.match(rules, /request\.resource\.data\.createdAt == request\.time/);
-    assert.match(rules, /request\.resource\.data\.updatedAt == request\.time/);
-    assert.match(rules, /validNickname\(request\.resource\.data\.nickname\)/);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ nickname: "Ada" }), verifiedAuth()), true);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "Learner@Example.com" }), verifiedAuth()), true);
-  });
-
-  it("keeps commitment reads, updates, and deletes moderator-only", () => {
+  it("stops new root commitment writes and lets the owner read or delete leftovers", () => {
     const block = rules.match(/match \/commitments\/\{commitmentId\} \{[\s\S]*?\n    \}/);
     assert.ok(block);
-    assert.match(block[0], /allow create: if validCommitmentCreate\(\);/);
-    assert.match(block[0], /allow read, update, delete: if isModerator\(\);/);
-    assert.doesNotMatch(block[0], /allow read: if signedIn\(\)/);
-    assert.doesNotMatch(block[0], /allow read: if true/);
-    assert.match(rules, /function isModerator\(\)/);
-    assert.match(rules, /match \/users\/\{userId\}/);
-    assert.match(rules, /noPrivateIdentity\(\)/);
-  });
-
-  it("rejects unsigned, unverified, mismatched, and invalid commitments", () => {
-    const auth = verifiedAuth();
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), null), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload(), verifiedAuth({ emailVerified: false })), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "other@example.test" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "not-an-email" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ email: "a@b" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ pace: "3-week" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ courseId: "other" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ welcomeEmailSent: true }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ extra: "nope" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ uid: "user-b" }), auth), false);
-    assert.equal(commitmentCreateAllowed(rules, validCommitmentPayload({ nickname: "TooLongName" }), auth), false);
-    const missing = validCommitmentPayload();
-    delete missing.uid;
-    assert.equal(commitmentCreateAllowed(rules, missing, auth), false);
+    assert.match(block[0], /allow create, update: if false;/);
+    assert.match(block[0], /resource\.data\.uid == request\.auth\.uid/);
+    assert.match(rules, /function isValidMembership\(groupId\)/);
+    assert.match(rules, /schemaVersion == 2/);
+    assert.doesNotMatch(rules, /function validCommitmentCreate\(\)/);
   });
 });
 
@@ -344,16 +312,15 @@ describe("Do you want to commit UI", () => {
     assert.match(html, /Yes, I'm in/);
     assert.match(html, /Not yet/);
     assert.match(html, /No pressure — browse anytime\./);
-    assert.match(html, /Sign in with Google to save this plan\. You can open your mail app afterward if you want a copy\./);
-    assert.match(html, /Save my study plan/);
-    assert.match(html, /Your study plan is saved\. Open the email button if you want to send it from your mail app\./);
+    assert.match(html, /Yes, I'm in enrolls you in the selected study group/);
+    assert.match(html, /Your study plan is ready\. Open the email button if you want to send it from your mail app\./);
     assert.doesNotMatch(html, /queued for your email/);
     assert.doesNotMatch(html, /Commit &amp; email my study plan/);
     assert.match(html, /data-commit-form hidden novalidate/);
-    assert.match(read("js/pace.js"), /syncCommitEmail/);
     assert.match(html, /You're committed!/);
     assert.match(html, /Open study plan email/);
-    assert.match(html, /id="commit-email-hub"[^>]*type="email"/);
+    assert.match(html, /Leave group/);
+    assert.doesNotMatch(html, /id="commit-email-hub"/);
     assert.doesNotMatch(html, /pace-email/);
     assert.doesNotMatch(html, /Email to myself/);
     assert.doesNotMatch(html, /data-pace-action="email-plan"/);
@@ -364,36 +331,19 @@ describe("Do you want to commit UI", () => {
     assert.ok(hubPace >= 0 && hubCommit > hubPace);
   });
 
-  it("opens the form, tucks the prompt away, and confirms a saved commitment", async () => {
+  it("enrolls on Yes, I'm in and confirms the saved study plan", async () => {
     const app = loadPaceApp();
     assert.equal(app.document.prompt.hidden, false);
-    assert.equal(app.document.form.hidden, true);
-
     fire(app.document, "click", app.document.yes);
-    assert.equal(app.document.prompt.hidden, true);
-    assert.equal(app.document.form.hidden, false);
-
-    app.document.email.value = "not-an-email";
-    fire(app.document, "submit", app.document.form);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(app.saved.length, 0);
-    assert.match(app.document.feedback.textContent, /verified email/);
-
-    app.document.email.value = " Learner@Example.com ";
-    fire(app.document, "submit", app.document.form);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(app.saved.length, 1);
-    assert.equal(app.saved[0].email, "learner@example.com");
     assert.equal(app.saved[0].pace, "2-week");
     assert.equal(app.document.done.hidden, false);
     assert.match(app.document.doneCopy.textContent, /2-Week Pace/);
-    assert.match(app.document.doneCopy.textContent, /saved for learner@example.com/);
     assert.match(app.document.doneCopy.textContent, /mail app/);
-    assert.doesNotMatch(app.document.doneCopy.textContent, /queued/);
-    assert.match(app.document.mailto.getAttribute("href"), /^mailto:learner%40example.com/);
     const stored = JSON.parse(app.localStorage.getItem("studyGroup.commit.v1"));
     assert.equal(stored.status, "done");
-    assert.equal(stored.email, "learner@example.com");
+    assert.equal(stored.email, undefined);
   });
 
   it("tucks the prompt away after Not yet and keeps weekly reminder copy ready", () => {
@@ -412,32 +362,18 @@ describe("Do you want to commit UI", () => {
     assert.match(welcome, /7 Degrees: AI Study Groups/);
     assert.match(reminder, /4-Week Pace/);
     assert.ok(app.sandbox.StudyPace.coachQuotes.length >= 4);
-    assert.match(read("js/platform.js"), /collection\(fb\.db, "commitments"\)/);
-    assert.match(read("js/platform.js"), /welcomeEmailSent: false/);
+    assert.doesNotMatch(read("js/platform.js"), /collection\(fb\.db, "commitments"\)/);
     assert.match(read("js/platform.js"), /sign-in required/);
-    assert.match(read("js/platform.js"), /email mismatch/);
-    assert.match(read("js/pace.js"), /Sign in with Google to save your study plan/);
-    assert.match(read("privacy.html"), /verified Google email and chosen pace are stored privately/);
+    assert.match(read("js/pace.js"), /Sign in with Google to enroll/);
+    assert.match(read("privacy.html"), /We do not copy your email into that membership/);
   });
 
-  it("asks a signed-out visitor to sign in before saving a plan", async () => {
+  it("asks a signed-out visitor to sign in before enrolling", async () => {
     const app = loadPaceApp({ signedIn: false, sessionEmail: "" });
     fire(app.document, "click", app.document.yes);
-    app.document.email.value = "learner@example.com";
-    fire(app.document, "submit", app.document.form);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(app.saved.length, 0);
     assert.match(app.document.feedback.textContent, /Sign in with Google/);
     assert.equal(app.sandbox.signInRequests, 1);
-  });
-
-  it("rejects a signed-in email that does not match the Google account", async () => {
-    const app = loadPaceApp({ sessionEmail: "learner@example.com" });
-    fire(app.document, "click", app.document.yes);
-    app.document.email.value = "other@example.test";
-    fire(app.document, "submit", app.document.form);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(app.saved.length, 0);
-    assert.match(app.document.feedback.textContent, /verified email/);
   });
 });

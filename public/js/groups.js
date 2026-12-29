@@ -3,9 +3,13 @@
 
   var FLAGSHIP_GROUP_ID = "genai-leader";
   var MAX_MEMBERS = 20;
+  var MIN_MEMBERS = 2;
+  var DEFAULT_MAX_MEMBERS = 20;
   var MAX_HOSTED_GROUPS = 2;
   var NAME_MIN = 3;
   var NAME_MAX = 80;
+  var DESCRIPTION_MAX = 280;
+  var MEMBERSHIP_SCHEMA = 2;
   var INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
   function catalog() {
@@ -79,34 +83,91 @@
     );
   }
 
+  function clampMaxMembers(value) {
+    var cap = Number(value);
+    if (!Number.isFinite(cap)) return DEFAULT_MAX_MEMBERS;
+    cap = Math.round(cap);
+    if (cap < MIN_MEMBERS) return MIN_MEMBERS;
+    if (cap > MAX_MEMBERS) return MAX_MEMBERS;
+    return cap;
+  }
+
+  function validMaxMembers(value) {
+    var cap = Number(value);
+    return Number.isInteger(cap) && cap >= MIN_MEMBERS && cap <= MAX_MEMBERS;
+  }
+
+  function groupCap(group) {
+    if (group && validMaxMembers(Number(group.maxMembers))) return Number(group.maxMembers);
+    return DEFAULT_MAX_MEMBERS;
+  }
+
+  function memberCountOf(group) {
+    return Math.max(0, Number(group && group.memberCount) || 0);
+  }
+
   function spotsLeft(group) {
-    var count = Number(group && group.memberCount) || 0;
-    return Math.max(0, MAX_MEMBERS - count);
+    return Math.max(0, groupCap(group) - memberCountOf(group));
+  }
+
+  function enrolledLabel(group) {
+    var cap = groupCap(group);
+    var count = Math.min(cap, memberCountOf(group));
+    return count + " of " + cap + " enrolled";
   }
 
   function spotsLabel(group) {
-    var count = Math.min(MAX_MEMBERS, Math.max(0, Number(group && group.memberCount) || 0));
-    return count + " / " + MAX_MEMBERS + " spots";
+    return enrolledLabel(group);
+  }
+
+  function isGroupFull(group) {
+    if (!group) return false;
+    if (group.status === "full") return true;
+    return memberCountOf(group) >= groupCap(group);
   }
 
   function canJoinGroup(group) {
     if (!group) return { ok: false, reason: "missing" };
     if (group.status === "archived") return { ok: false, reason: "archived" };
-    if (group.maxMembers !== MAX_MEMBERS) return { ok: false, reason: "cap" };
-    if ((Number(group.memberCount) || 0) >= MAX_MEMBERS) return { ok: false, reason: "full" };
+    if (!validMaxMembers(groupCap(group))) return { ok: false, reason: "cap" };
+    if (memberCountOf(group) >= groupCap(group)) return { ok: false, reason: "full" };
     if (group.status === "full") return { ok: false, reason: "full" };
     return { ok: true };
   }
 
-  function nextMemberCount(current, delta) {
+  function nextMemberCount(current, delta, maxMembers) {
+    var cap = validMaxMembers(Number(maxMembers)) ? Number(maxMembers) : DEFAULT_MAX_MEMBERS;
     var next = (Number(current) || 0) + delta;
-    if (delta === 1 && next > MAX_MEMBERS) return { ok: false, reason: "full", memberCount: current };
+    if (delta === 1 && next > cap) return { ok: false, reason: "full", memberCount: current };
     if (delta === -1 && next < 0) return { ok: false, reason: "empty", memberCount: current };
     if (delta !== 1 && delta !== -1) return { ok: false, reason: "delta", memberCount: current };
     return {
       ok: true,
       memberCount: next,
-      status: next >= MAX_MEMBERS ? "full" : "open"
+      status: next >= cap ? "full" : "open"
+    };
+  }
+
+  function canSetMaxMembers(nextCap, memberCount) {
+    var cap = Number(nextCap);
+    var count = Number(memberCount) || 0;
+    if (!validMaxMembers(cap)) return { ok: false, reason: "cap" };
+    if (cap < count) return { ok: false, reason: "belowCount" };
+    return { ok: true, maxMembers: cap, status: count >= cap ? "full" : "open" };
+  }
+
+  function clampDescription(value) {
+    return String(value || "").replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX);
+  }
+
+  function membershipPayload(group, role, pace) {
+    return {
+      groupId: group.id,
+      courseId: group.certId,
+      pace: pace,
+      role: role === "host" ? "host" : "member",
+      status: "active",
+      schemaVersion: MEMBERSHIP_SCHEMA
     };
   }
 
@@ -126,9 +187,10 @@
       provider: group.provider,
       paces: cert ? cert.paces.slice() : [],
       memberCount: group.memberCount,
-      maxMembers: MAX_MEMBERS,
+      maxMembers: groupCap(group),
       spotsLeft: spotsLeft(group),
       spotsLabel: spotsLabel(group),
+      enrolledLabel: enrolledLabel(group),
       hostVideoCall: group.hostVideoCall === true,
       hostDisplayName: group.hostDisplayName,
       startDate: group.startDate,
@@ -209,6 +271,8 @@
     var opts = options || {};
     var cat = catalog();
     if (!validGroupName(data.name)) return { ok: false, reason: "name" };
+    var maxMembers = data.maxMembers == null || data.maxMembers === "" ? DEFAULT_MAX_MEMBERS : Number(data.maxMembers);
+    if (!validMaxMembers(maxMembers)) return { ok: false, reason: "maxMembers" };
     if (!cat || !cat.isValidCertId(data.certId)) return { ok: false, reason: "cert" };
     var cert = cat.getCert(data.certId);
     if (data.provider && data.provider !== cert.provider) return { ok: false, reason: "provider" };
@@ -226,7 +290,9 @@
       ok: true,
       value: {
         name: clampName(data.name),
+        description: clampDescription(data.description),
         certId: cert.id,
+        maxMembers: maxMembers,
         provider: cert.provider,
         startDate: data.startDate,
         visibility: visibility,
@@ -251,8 +317,9 @@
       hostDisplayName: host.displayName,
       visibility: value.visibility,
       inviteCode: value.inviteCode,
-      maxMembers: MAX_MEMBERS,
+      maxMembers: validMaxMembers(Number(value.maxMembers)) ? Number(value.maxMembers) : DEFAULT_MAX_MEMBERS,
       memberCount: 1,
+      description: clampDescription(value.description),
       startDate: value.startDate,
       status: "open",
       hostVideoCall: value.hostVideoCall,
@@ -264,9 +331,13 @@
   root.StudyGroups = {
     FLAGSHIP_GROUP_ID: FLAGSHIP_GROUP_ID,
     MAX_MEMBERS: MAX_MEMBERS,
+    MIN_MEMBERS: MIN_MEMBERS,
+    DEFAULT_MAX_MEMBERS: DEFAULT_MAX_MEMBERS,
     MAX_HOSTED_GROUPS: MAX_HOSTED_GROUPS,
     NAME_MIN: NAME_MIN,
     NAME_MAX: NAME_MAX,
+    DESCRIPTION_MAX: DESCRIPTION_MAX,
+    MEMBERSHIP_SCHEMA: MEMBERSHIP_SCHEMA,
     clampName: clampName,
     validGroupName: validGroupName,
     validInviteCode: validInviteCode,
@@ -277,10 +348,19 @@
     validCallTime: validCallTime,
     validTimezone: validTimezone,
     validCallSchedule: validCallSchedule,
+    clampMaxMembers: clampMaxMembers,
+    validMaxMembers: validMaxMembers,
+    groupCap: groupCap,
+    memberCountOf: memberCountOf,
     spotsLeft: spotsLeft,
+    enrolledLabel: enrolledLabel,
     spotsLabel: spotsLabel,
+    isGroupFull: isGroupFull,
     canJoinGroup: canJoinGroup,
     nextMemberCount: nextMemberCount,
+    canSetMaxMembers: canSetMaxMembers,
+    clampDescription: clampDescription,
+    membershipPayload: membershipPayload,
     canHostAnother: canHostAnother,
     publicSummary: publicSummary,
     parseInviteSearch: parseInviteSearch,

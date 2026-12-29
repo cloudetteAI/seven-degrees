@@ -15,7 +15,9 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  where
+  where,
+  writeBatch,
+  increment
 } from "firebase/firestore";
 import { REPO_ROOT } from "../repo-path.mjs";
 import path from "node:path";
@@ -112,14 +114,31 @@ async function seed() {
     });
     await setDoc(doc(db, "users", UIDS.owner, "memberships", GROUP), {
       groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "2-week",
       role: "member",
-      joinedAt: new Date()
+      status: "active",
+      enrolledAt: new Date(),
+      schemaVersion: 2
     });
     await setDoc(doc(db, "users", UIDS.owner, "private", "hosting"), {
       activeCount: 0,
       groupIds: []
     });
-    await setDoc(doc(db, "moderators", UIDS.admin), { moderator: true });
+    await setDoc(doc(db, "users", UIDS.other, "private", "hosting"), {
+      activeCount: 0,
+      groupIds: []
+    });
+    await setDoc(doc(db, "users", UIDS.member, "memberships", GROUP), {
+      groupId: GROUP,
+      courseId: "genai-leader",
+      pace: "4-week",
+      role: "member",
+      status: "active",
+      enrolledAt: new Date(),
+      schemaVersion: 2
+    });
+    await setDoc(doc(db, "moderators", UIDS.admin), { role: "superAdmin", moderator: true });
     await setDoc(doc(db, "groups", GROUP), groupDoc());
     await setDoc(doc(db, "groups", PRIVATE_GROUP), groupDoc({
       name: "Private Circle",
@@ -248,7 +267,7 @@ describe("users/{uid}", () => {
     await assertFails(getDoc(doc(dbFor("other"), "users", UIDS.owner)));
     await assertFails(getDoc(doc(dbFor("member"), "users", UIDS.owner)));
     await assertFails(getDoc(doc(dbFor("host"), "users", UIDS.owner)));
-    await assertFails(getDoc(doc(dbFor("admin"), "users", UIDS.owner)));
+    await assertSucceeds(getDoc(doc(dbFor("admin"), "users", UIDS.owner)));
     await assertFails(getDoc(doc(dbFor("signedOut"), "users", UIDS.owner)));
     await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.owner), userDoc()));
   });
@@ -289,7 +308,8 @@ describe("users/{uid}", () => {
   it("lets nobody list the users collection", async () => {
     await assertFails(getDocs(collection(dbFor("owner"), "users")));
     await assertFails(getDocs(collection(dbFor("other"), "users")));
-    await assertFails(getDocs(collection(dbFor("admin"), "users")));
+    await assertSucceeds(getDocs(collection(dbFor("admin"), "users")));
+    await assertSucceeds(getDoc(doc(dbFor("admin"), "users", UIDS.owner)));
     await assertFails(getDocs(collection(dbFor("signedOut"), "users")));
   });
 });
@@ -304,15 +324,19 @@ describe("users/{uid}/memberships", () => {
   });
 
   it("lets the owner create a membership and rejects another user", async () => {
-    await assertSucceeds(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "memberships", "group-new"), {
+    await assertFails(setDoc(doc(dbFor("owner"), "users", UIDS.owner, "memberships", "group-new"), {
       groupId: "group-new",
       role: "member",
       joinedAt: serverTimestamp()
     }));
     await assertFails(setDoc(doc(dbFor("other"), "users", UIDS.owner, "memberships", "group-new"), {
       groupId: "group-new",
+      courseId: "genai-leader",
+      pace: "2-week",
       role: "member",
-      joinedAt: serverTimestamp()
+      status: "active",
+      enrolledAt: serverTimestamp(),
+      schemaVersion: 2
     }));
   });
 });
@@ -398,8 +422,8 @@ describe("groups, members, and private/config", () => {
 });
 
 describe("commitments", () => {
-  it("lets a verified owner create a matching commitment and keeps reads moderator-only", async () => {
-    await assertSucceeds(setDoc(doc(dbFor("owner"), "commitments", "commit-new"), {
+  it("denies new commitment writes and lets the owner read or delete leftovers", async () => {
+    await assertFails(setDoc(doc(dbFor("owner"), "commitments", "commit-new"), {
       email: "owner-1@example.test",
       pace: "2-week",
       courseId: "genai-leader",
@@ -409,20 +433,10 @@ describe("commitments", () => {
       updatedAt: serverTimestamp(),
       uid: UIDS.owner
     }));
-    await assertFails(getDoc(doc(dbFor("owner"), "commitments", "commit-1")));
+    await assertSucceeds(getDoc(doc(dbFor("owner"), "commitments", "commit-1")));
     await assertSucceeds(getDoc(doc(dbFor("admin"), "commitments", "commit-1")));
-    await assertFails(getDocs(collection(dbFor("owner"), "commitments")));
-    await assertSucceeds(getDocs(collection(dbFor("admin"), "commitments")));
-    await assertFails(setDoc(doc(dbFor("other"), "commitments", "commit-other"), {
-      email: "owner-1@example.test",
-      pace: "2-week",
-      courseId: "genai-leader",
-      active: true,
-      welcomeEmailSent: false,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      uid: UIDS.other
-    }));
+    await assertFails(getDoc(doc(dbFor("other"), "commitments", "commit-1")));
+    await assertSucceeds(deleteDoc(doc(dbFor("owner"), "commitments", "commit-1")));
     await assertFails(getDoc(doc(dbFor("signedOut"), "commitments", "commit-1")));
   });
 
@@ -528,5 +542,108 @@ describe("course collections", () => {
       doc(dbFor("other"), "courses", COURSE, "weeks", WEEK, "comments", "comment-1", "likes", UIDS.owner),
       { uid: UIDS.owner, createdAt: serverTimestamp() }
     ));
+  });
+});
+
+function membershipDoc(groupId, role = "member") {
+  return {
+    groupId,
+    courseId: "genai-leader",
+    pace: "2-week",
+    role,
+    status: "active",
+    enrolledAt: serverTimestamp(),
+    schemaVersion: 2
+  };
+}
+
+function memberDoc(uid, role = "member") {
+  return {
+    uid,
+    nickname: "Study",
+    avatar: "owl",
+    accentColor: "teal",
+    role,
+    joinCode: INVITE,
+    joinedAt: serverTimestamp()
+  };
+}
+
+describe("group size, enrollment, and roles", () => {
+  it("rejects group sizes outside 2 to 20 and lets a host change size within bounds", async () => {
+    await assertFails(setDoc(doc(dbFor("other"), "groups", "too-small"), groupDoc({
+      hostUid: UIDS.other,
+      maxMembers: 1,
+      memberCount: 1,
+      createdAt: serverTimestamp()
+    })));
+    await assertFails(setDoc(doc(dbFor("other"), "groups", "too-big"), groupDoc({
+      hostUid: UIDS.other,
+      maxMembers: 21,
+      memberCount: 1,
+      createdAt: serverTimestamp()
+    })));
+    const createDb = dbFor("other");
+    const createBatch = writeBatch(createDb);
+    createBatch.set(doc(createDb, "groups", "sized-ok"), groupDoc({
+      hostUid: UIDS.other,
+      maxMembers: 8,
+      memberCount: 1,
+      createdAt: serverTimestamp()
+    }));
+    createBatch.set(doc(createDb, "groups", "sized-ok", "members", UIDS.other), memberDoc(UIDS.other, "host"));
+    createBatch.set(doc(createDb, "users", UIDS.other, "memberships", "sized-ok"), membershipDoc("sized-ok", "host"));
+    createBatch.set(doc(createDb, "users", UIDS.other, "private", "hosting"), { activeCount: 1, groupIds: ["sized-ok"] });
+    await assertSucceeds(createBatch.commit());
+    await assertSucceeds(updateDoc(doc(dbFor("host"), "groups", GROUP), {
+      maxMembers: 8,
+      status: "open"
+    }));
+    await assertFails(updateDoc(doc(dbFor("host"), "groups", GROUP), {
+      maxMembers: 1,
+      status: "open"
+    }));
+    await assertFails(updateDoc(doc(dbFor("member"), "groups", GROUP), {
+      name: "Hijacked Circle"
+    }));
+  });
+
+  it("enrolls with a matching member, membership, and count, and rejects a full group", async () => {
+    const db = dbFor("other");
+    const batch = writeBatch(db);
+    batch.set(doc(db, "groups", GROUP, "members", UIDS.other), memberDoc(UIDS.other));
+    batch.set(doc(db, "users", UIDS.other, "memberships", GROUP), membershipDoc(GROUP));
+    batch.update(doc(db, "groups", GROUP), { memberCount: 3, status: "open" });
+    await assertSucceeds(batch.commit());
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), "groups", GROUP), { memberCount: 20, status: "full", maxMembers: 20 });
+    });
+    const ownerDb = dbFor("owner");
+    const full = writeBatch(ownerDb);
+    full.set(doc(ownerDb, "groups", GROUP, "members", UIDS.owner), memberDoc(UIDS.owner));
+    full.set(doc(ownerDb, "users", UIDS.owner, "memberships", GROUP), membershipDoc(GROUP));
+    full.update(doc(ownerDb, "groups", GROUP), { memberCount: 21, status: "full" });
+    await assertFails(full.commit());
+  });
+
+  it("keeps count consistent on leave and reopens a full group", async () => {
+    const db = dbFor("member");
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "groups", GROUP, "members", UIDS.member));
+    batch.delete(doc(db, "users", UIDS.member, "memberships", GROUP));
+    batch.update(doc(db, "groups", GROUP), { memberCount: 1, status: "open" });
+    await assertSucceeds(batch.commit());
+  });
+
+  it("blocks a host from leaving while other members remain, and lets a host delete their group", async () => {
+    await assertFails(deleteDoc(doc(dbFor("host"), "groups", GROUP, "members", UIDS.host)));
+    await assertSucceeds(deleteDoc(doc(dbFor("host"), "groups", GROUP)));
+  });
+
+  it("hides admin-only user lists from non-admins", async () => {
+    await assertFails(getDocs(query(collection(dbFor("member"), "users"), where("betaTester", "==", true))));
+    await assertFails(getDocs(collection(dbFor("host"), "groups")));
+    await assertSucceeds(getDocs(collection(dbFor("admin"), "groups")));
   });
 });

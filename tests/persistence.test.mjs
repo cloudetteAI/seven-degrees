@@ -282,7 +282,7 @@ describe("Firestore pace validation", () => {
     assert.match(userValidator, /hasAll\(\['nickname', 'avatar', 'accentColor', 'progress', 'updatedAt'\]\)/);
     assert.doesNotMatch(userValidator, /hasAll\(\[[^\]]*pace/);
     assert.match(rules, /function validOptionalPace\(\) \{\s*return !\('pace' in request\.resource\.data\)\s*\|\| validPace\(request\.resource\.data\.pace\);/);
-    assert.match(rules, /match \/users\/\{userId\} \{\s*allow read, write: if request\.auth != null && request\.auth\.uid == userId\s*&& \(request\.method == 'get' \|\| request\.method == 'delete' \|\| isValidUser\(\)\);/);
+    assert.match(rules, /match \/users\/\{userId\} \{\s*allow get: if \(request\.auth != null && request\.auth\.uid == userId\) \|\| isSuperAdmin\(\);\s*allow list: if isSuperAdmin\(\);\s*allow create, update: if request\.auth != null && request\.auth\.uid == userId && isValidUser\(\);/);
   });
 
   it("requires board/{userId} pace to use the same validPace() check", () => {

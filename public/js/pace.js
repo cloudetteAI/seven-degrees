@@ -97,7 +97,7 @@
       "",
       "Schedule"
     ];
-    (pace.weeks || []).forEach(function (week) {
+    (Array.isArray(pace.weeks) ? pace.weeks : []).forEach(function (week) {
       lines.push(week.label + ": " + week.title);
       lines.push("  " + (week.summary || week.skillsLabel || ""));
     });
@@ -272,9 +272,10 @@
 
   function renderCommitCards() {
     var state = readCommitState();
-    var pace = currentPace();
+    var pace = selectedCommitPace() || currentPace();
     if (!pace) return;
-    var status = state.status || "prompt";
+    var enrolled = Boolean(root.StudyGroupsUi && typeof root.StudyGroupsUi.isMemberOf === "function" && root.StudyGroupsUi.isMemberOf(root.StudyGroupsUi.activeGroupId && root.StudyGroupsUi.activeGroupId()));
+    var status = enrolled ? "done" : (state.status === "dismissed" ? "dismissed" : (state.status === "form" ? "form" : "prompt"));
     document.querySelectorAll("[data-commit-root]").forEach(function (card) {
       var prompt = card.querySelector("[data-commit-prompt]");
       var form = card.querySelector("[data-commit-form]");
@@ -287,30 +288,62 @@
       card.querySelectorAll("[data-commit-pace-label]").forEach(function (node) {
         node.textContent = pace.label;
       });
+      var paceRow = card.querySelector("[data-commit-paces]");
+      if (paceRow) {
+        while (paceRow.firstChild) paceRow.removeChild(paceRow.firstChild);
+        groupPaceChoices().forEach(function (choice) {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn btn-ghost pace-choice" + (choice.id === pace.id ? " is-selected" : "");
+          button.setAttribute("data-commit-pace", choice.id);
+          button.setAttribute("aria-pressed", choice.id === pace.id ? "true" : "false");
+          button.textContent = choice.label + (choice.hoursLabel ? " (" + choice.hoursLabel + ")" : "");
+          paceRow.appendChild(button);
+        });
+      }
       if (status === "done") {
         var copy = card.querySelector("[data-commit-done-copy]");
         if (copy) {
-          copy.textContent = "You're on the " + pace.label + ". Your study plan is saved for " + (state.email || "your email") + ". Open the email button if you want to send it from your mail app.";
+          copy.textContent = "You're on the " + pace.label + ". Your study plan is ready. Open the email button if you want to send it from your mail app.";
         }
         var mail = card.querySelector("[data-commit-mailto]");
-        if (mail) mail.setAttribute("href", mailtoHref(state.email || "", pace, state.quote));
+        var sessionEmail = root.StudyPlatform && typeof root.StudyPlatform.sessionEmail === "function" ? root.StudyPlatform.sessionEmail() : "";
+        var mailPace = (pace && pace.weeks) ? pace : (currentPace() || pace);
+        if (mail) mail.setAttribute("href", mailtoHref(sessionEmail || "", mailPace, state.quote));
+        var leave = card.querySelector("[data-commit-leave]");
+        if (leave) leave.hidden = !enrolled;
       }
     });
-    if (status === "form") {
-      if (state.email) {
-        document.querySelectorAll(".commit-email").forEach(function (input) {
-          if (!input.value) input.value = state.email;
-        });
-      }
-      prefillCommitEmail();
+  }
+
+  function groupPaceChoices() {
+    var groupsUi = root.StudyGroupsUi;
+    var catalog = root.CertCatalog;
+    var group = groupsUi && groupsUi.state && (groupsUi.state.activeGroup || null);
+    if (catalog && group && group.certId && typeof catalog.pacesForCert === "function") {
+      return catalog.pacesForCert(group.certId);
     }
+    return [
+      { id: "2-week", label: "2-Week Pace", hoursLabel: "~4 hrs/week" },
+      { id: "4-week", label: "4-Week Pace", hoursLabel: "~2 hrs/week" }
+    ];
+  }
+
+  function selectedCommitPace() {
+    var choices = groupPaceChoices();
+    var current = currentPace();
+    var match = choices.filter(function (pace) { return current && pace.id === current.id; })[0];
+    if (match) return match;
+    if (root.StudyGroupsUi && root.StudyGroupsUi.state && root.StudyGroupsUi.state.selectedPace) {
+      var picked = choices.filter(function (pace) { return pace.id === root.StudyGroupsUi.state.selectedPace; })[0];
+      if (picked) return picked;
+    }
+    return choices[0] || currentPace();
   }
 
   function showCommitForm() {
     writeCommitState({ status: "form" });
     renderCommitCards();
-    var first = document.querySelector("[data-commit-form]:not([hidden]) .commit-email");
-    if (first) first.focus();
   }
 
   function dismissCommit() {
@@ -325,45 +358,40 @@
     return root.StudyFirebase || null;
   }
 
-  async function submitCommit(rootNode) {
+  async function submitCommit() {
     var platform = root.StudyPlatform;
-    if (!platform || typeof platform.isSignedIn !== "function" || !platform.isSignedIn()) {
-      setCommitFeedback("Sign in with Google to save your study plan.");
+    var demo = false;
+    try { demo = /(?:\?|&)demo=1(?:&|$)/.test(String((root.location && root.location.search) || "")); } catch (err) { demo = false; }
+    if (!demo && (!platform || typeof platform.isSignedIn !== "function" || !platform.isSignedIn())) {
+      setCommitFeedback("Sign in with Google to enroll and save your study plan.");
       if (platform && typeof platform.requestSignIn === "function") {
         try { await platform.requestSignIn(); } catch (err) {}
       }
       return;
     }
-    var email = commitEmailValue(rootNode);
-    var sessionEmail = typeof platform.sessionEmail === "function" ? normalizeEmail(platform.sessionEmail()) : "";
-    if (!email || !looksLikeEmail(email) || email.length < 5 || email.length > 160) {
-      setCommitFeedback("Enter the verified email from your Google sign-in.");
-      return;
-    }
-    if (sessionEmail && email !== sessionEmail) {
-      setCommitFeedback("Use the verified email from your Google sign-in.");
-      return;
-    }
-    var pace = currentPace();
+    var pace = selectedCommitPace() || currentPace();
     var quote = randomCoachQuote();
-    setCommitFeedback("Saving your study plan…");
+    setCommitFeedback("Enrolling you in this study group…");
     try {
       await waitForFirebase();
-      if (!root.StudyPlatform || typeof root.StudyPlatform.saveCommitment !== "function") {
+      if (!root.StudyGroupsUi || typeof root.StudyGroupsUi.enrollInGroup !== "function") {
         throw new Error("unavailable");
       }
-      await root.StudyPlatform.saveCommitment({ email: email, pace: pace.id });
-      writeCommitState({ status: "done", email: email, pace: pace.id, quote: quote });
+      var groupId = root.StudyGroupsUi.activeGroupId ? root.StudyGroupsUi.activeGroupId() : "";
+      await root.StudyGroupsUi.enrollInGroup(groupId, pace && pace.id);
+      writeCommitState({ status: "done", pace: pace && pace.id, quote: quote, groupId: groupId });
       renderCommitCards();
       setCommitFeedback("");
     } catch (err) {
       var message = err && err.message;
       if (message === "sign-in required") {
-        setCommitFeedback("Sign in with Google to save your study plan.");
-      } else if (message === "email mismatch" || message === "verified email required") {
-        setCommitFeedback("Use the verified email from your Google sign-in.");
+        setCommitFeedback("Sign in with Google to enroll and save your study plan.");
+      } else if (message === "verified email required") {
+        setCommitFeedback("Verify your Google email before enrolling.");
+      } else if (message === "full") {
+        setCommitFeedback("This group is full.");
       } else {
-        setCommitFeedback("Could not save your study plan. Try again in a moment.");
+        setCommitFeedback("Could not enroll in this study group. Try again in a moment.");
       }
     }
   }
@@ -409,7 +437,7 @@
     var pace = currentPace();
     document.querySelectorAll("[data-plan-grid]").forEach(function (grid) {
       while (grid.firstChild) grid.removeChild(grid.firstChild);
-      (pace.weeks || []).forEach(function (week) {
+      (Array.isArray(pace.weeks) ? pace.weeks : []).forEach(function (week) {
         var items = [];
         if (week.id === "week-1") items.push("Study Group Practice Pre-Test · 20m");
         items.push(week.skillsLabel);
@@ -514,11 +542,22 @@
       selectPace(paceButton.getAttribute("data-pace-choice"));
       return;
     }
+    var commitPace = event.target.closest("[data-commit-pace]");
+    if (commitPace) {
+      if (root.StudyGroupsUi && root.StudyGroupsUi.state) {
+        root.StudyGroupsUi.state.selectedPace = commitPace.getAttribute("data-commit-pace");
+      }
+      renderCommitCards();
+      return;
+    }
     var commitButton = event.target.closest("[data-commit-action]");
     if (commitButton) {
       var commitAction = commitButton.getAttribute("data-commit-action");
-      if (commitAction === "yes") showCommitForm();
+      if (commitAction === "yes") submitCommit();
       if (commitAction === "not-yet") dismissCommit();
+      if (commitAction === "leave" && root.StudyGroupsUi && typeof root.StudyGroupsUi.requestLeave === "function") {
+        root.StudyGroupsUi.requestLeave(root.StudyGroupsUi.activeGroupId && root.StudyGroupsUi.activeGroupId());
+      }
       return;
     }
     var actionNode = event.target.closest("[data-pace-action]");
@@ -533,7 +572,7 @@
     var form = event.target.closest("[data-commit-form]");
     if (!form) return;
     event.preventDefault();
-    submitCommit(form.closest("[data-commit-root]") || form);
+    submitCommit();
   }
 
   function onInput(event) {

@@ -96,20 +96,24 @@ describe("Preset certification catalog and group plans", () => {
 });
 
 describe("Group membership cap and invite helpers", () => {
-  it("enforces the 20-person cap and hosted-group limit", () => {
+  it("enforces per-group size from 2 to 20 and the hosted-group limit", () => {
     const { StudyGroups } = loadGroupsRuntime();
     assert.equal(StudyGroups.MAX_MEMBERS, 20);
+    assert.equal(StudyGroups.MIN_MEMBERS, 2);
     assert.equal(StudyGroups.canJoinGroup({ maxMembers: 20, memberCount: 19, status: "open" }).ok, true);
-    assert.equal(StudyGroups.canJoinGroup({ maxMembers: 20, memberCount: 20, status: "open" }).ok, false);
+    assert.equal(StudyGroups.canJoinGroup({ maxMembers: 8, memberCount: 8, status: "open" }).ok, false);
     assert.equal(StudyGroups.canJoinGroup({ maxMembers: 20, memberCount: 20, status: "full" }).reason, "full");
-    assert.equal(StudyGroups.nextMemberCount(19, 1).memberCount, 20);
-    assert.equal(StudyGroups.nextMemberCount(19, 1).status, "full");
-    assert.equal(StudyGroups.nextMemberCount(20, 1).ok, false);
-    assert.equal(StudyGroups.nextMemberCount(1, -1).memberCount, 0);
+    assert.equal(StudyGroups.nextMemberCount(7, 1, 8).memberCount, 8);
+    assert.equal(StudyGroups.nextMemberCount(7, 1, 8).status, "full");
+    assert.equal(StudyGroups.nextMemberCount(8, 1, 8).ok, false);
+    assert.equal(StudyGroups.nextMemberCount(1, -1, 8).memberCount, 0);
+    assert.equal(StudyGroups.canSetMaxMembers(4, 6).ok, false);
+    assert.equal(StudyGroups.canSetMaxMembers(6, 6).status, "full");
     assert.equal(StudyGroups.canHostAnother(1, false), true);
     assert.equal(StudyGroups.canHostAnother(2, false), false);
     assert.equal(StudyGroups.canHostAnother(2, true), true);
-    assert.equal(StudyGroups.spotsLabel({ memberCount: 14 }), "14 / 20 spots");
+    assert.equal(StudyGroups.spotsLabel({ memberCount: 14, maxMembers: 20 }), "14 of 20 enrolled");
+    assert.equal(StudyGroups.enrolledLabel({ memberCount: 3, maxMembers: 8 }), "3 of 8 enrolled");
   });
 
   it("keeps public summaries free of meeting links and member lists", () => {
@@ -122,6 +126,7 @@ describe("Group membership cap and invite helpers", () => {
       visibility: "public",
       hostDisplayName: "Host",
       memberCount: 4,
+      maxMembers: 12,
       hostVideoCall: true,
       videoCallUrl: "https://meet.google.com/secret-link",
       members: [{ uid: "abc" }],
@@ -129,7 +134,7 @@ describe("Group membership cap and invite helpers", () => {
     });
     assert.equal(summary.videoCallUrl, undefined);
     assert.equal(summary.members, undefined);
-    assert.equal(summary.spotsLabel, "4 / 20 spots");
+    assert.equal(summary.spotsLabel, "4 of 12 enrolled");
     assert.equal(StudyGroups.publicSummary({ visibility: "private", name: "Hidden" }), null);
     const filtered = StudyGroups.filterPublicGroups([
       { visibility: "public", status: "open", name: "Open AWS", provider: "AWS", certId: "aws-aip", memberCount: 3, hostDisplayName: "Host" },
@@ -177,6 +182,20 @@ describe("Group membership cap and invite helpers", () => {
       callSchedule: { weekday: "sunday", intervalWeeks: 2, time: "18:00", timezone: "America/New_York" },
       videoCallUrl: "https://zoom.us/j/555"
     }, { activeHostedCount: 0 }).ok, true);
+    assert.equal(StudyGroups.validateCreateInput({
+      name: "Leader Circle",
+      certId: "genai-leader",
+      startDate: "2026-12-24",
+      visibility: "public",
+      maxMembers: 1
+    }).reason, "maxMembers");
+    assert.equal(StudyGroups.validateCreateInput({
+      name: "Leader Circle",
+      certId: "genai-leader",
+      startDate: "2026-12-24",
+      visibility: "public",
+      maxMembers: 8
+    }, { activeHostedCount: 0 }).value.maxMembers, 8);
   });
 });
 
@@ -188,8 +207,8 @@ describe("Firestore multi-group rule invariants", () => {
     assert.match(rules, /function isGroupHost\(groupId\)/);
     assert.match(rules, /function isGroupMember\(groupId\)/);
     assert.match(rules, /function isModerator\(\)/);
-    assert.match(rules, /request\.auth\.token\.moderator == true/);
-    assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/moderators\/\$\(request\.auth\.uid\)\)/);
+    assert.match(rules, /get\(moderatorPath\(\)\)\.data\.role == 'superAdmin'/);
+    assert.match(rules, /exists\(moderatorPath\(\)\)/);
     assert.match(rules, /match \/groups\/\{groupId\}/);
     assert.match(rules, /match \/members\/\{uid\}/);
     assert.match(rules, /match \/private\/\{docId\}/);
@@ -214,10 +233,12 @@ describe("Firestore multi-group rule invariants", () => {
     assert.match(rules, /function validCertId\(value\)/);
     assert.match(rules, /'genai-leader'/);
     assert.match(rules, /'hf-mcp'/);
-    assert.match(rules, /request\.resource\.data\.maxMembers == 20/);
+    assert.match(rules, /function validMaxMembers\(value\)/);
+    assert.match(rules, /value >= 2 && value <= 20/);
     assert.match(rules, /request\.resource\.data\.memberCount == resource\.data\.memberCount \+ 1/);
-    assert.match(rules, /request\.resource\.data\.memberCount <= 20/);
-    assert.match(rules, /get\(groupPath\(groupId\)\)\.data\.memberCount < 20/);
+    assert.match(rules, /request\.resource\.data\.memberCount <= groupCap\(resource\.data\)/);
+    assert.match(rules, /existsAfter\(memberPath\(groupId, request\.auth\.uid\)\)/);
+    assert.match(rules, /existsAfter\(membershipPath\(request\.auth\.uid, groupId\)\)/);
     assert.match(rules, /validGroupName/);
     assert.match(rules, /value\.size\(\) >= 3 && value\.size\(\) <= 80/);
     assert.match(rules, /activeCount <= 2/);

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob:; style-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.googleapis.com; img-src 'self' data: https:; media-src 'self'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebase.googleapis.com; frame-src https://accounts.google.com https://apis.google.com https://ai-study-group-hub-17fe5.firebaseapp.com https://ai-study-group-hub-17fe5.web.app; object-src 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://ai-study-group-hub-17fe5.firebaseapp.com;">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · 7 Degrees (Beta)</title>
+  <meta name="theme-color" content="#e8b93a">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=20261229a">
+  <script src="js/redirect.js?v=20261229a"></script>
+  <script type="module" src="js/firebase-init.js?v=20261229a"></script>
+  <script src="js/cert-catalog.js?v=20261229a" defer></script>
+  <script src="js/groups.js?v=20261229a" defer></script>
+  <script src="js/admin.js?v=20261229a" defer></script>
+</head>
+<body class="privacy-page">
+  <a class="skip-link" href="#admin-main">Skip to admin console</a>
+  <div class="platform-top">
+    <a class="platform-brand brand-home" href="index.html" aria-label="7 Degrees: AI Study Groups, beta">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" focusable="false">
+          <polygon points="32,4 56,18 56,46 32,60 8,46 8,18" fill="#e0a825"></polygon>
+          <polygon points="32,14 48,23 48,41 32,50 16,41 16,23" fill="#fff8e8"></polygon>
+          <circle cx="32" cy="32" r="6" fill="#c98412"></circle>
+        </svg>
+      </span>
+      <span class="brand-copy">
+        <strong>7 Degrees: AI Study Groups</strong>
+        <span class="beta-badge" aria-hidden="true">Beta</span>
+      </span>
+    </a>
+    <div class="auth-actions" id="admin-auth"></div>
+  </div>
+
+  <main class="admin-shell" id="admin-main">
+    <header class="landing-hero">
+      <p class="eyebrow">Super Admin</p>
+      <h1>Admin console</h1>
+      <p class="hero-lead">Security comes from Firestore rules. This page stays hidden unless the signed-in account has a Super Admin grant.</p>
+    </header>
+    <p class="invite-feedback" id="admin-feedback" role="status" aria-live="polite"></p>
+    <section class="card" id="admin-locked">
+      <h2>Sign in as Super Admin</h2>
+      <p class="section-copy">The console lists groups and beta testers only after rules allow the read.</p>
+      <button type="button" class="btn btn-primary" id="admin-sign-in">Sign in with Google</button>
+    </section>
+    <section class="card" id="admin-groups" hidden>
+      <h2>All groups</h2>
+      <div class="admin-table" id="admin-group-list"></div>
+    </section>
+    <section class="card" id="admin-beta" hidden>
+      <h2>Beta testers</h2>
+      <p class="section-copy">Nickname, account id, and opt-in time only. Email lookup stays offline.</p>
+      <div class="admin-table" id="admin-beta-list"></div>
+    </section>
+    <section class="card" id="admin-moderation" hidden>
+      <h2>Moderation</h2>
+      <form id="admin-delete-comment" class="group-form">
+        <label for="admin-course-id">Course id</label>
+        <input class="search-field" id="admin-course-id" value="genai-leader" maxlength="40">
+        <label for="admin-week-id">Week id</label>
+        <input class="search-field" id="admin-week-id" value="week-1" maxlength="40">
+        <label for="admin-comment-id">Comment id</label>
+        <input class="search-field" id="admin-comment-id" maxlength="80">
+        <button type="submit" class="btn btn-danger">Delete comment</button>
+      </form>
+      <form id="admin-delete-board" class="group-form">
+        <label for="admin-board-course">Board course id</label>
+        <input class="search-field" id="admin-board-course" value="genai-leader" maxlength="40">
+        <label for="admin-board-uid">Board member uid</label>
+        <input class="search-field" id="admin-board-uid" maxlength="128">
+        <button type="submit" class="btn btn-danger">Delete board entry</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

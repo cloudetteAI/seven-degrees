@@ -17,6 +17,11 @@ service cloud.firestore {
     //   betaTesterOptOutAt: optional timestamp, required when opting out
     //   NEVER email, legal name, or other IdP profile fields
     //
+    // users/{userId}/memberships/{groupId}
+    //   groupId, courseId, pace, role, status, enrolledAt, schemaVersion
+    //   Legacy docs may still have joinedAt instead of enrolledAt.
+    //   NEVER email or names
+    //
     // courses/{courseId}/weeks/{weekId}/checkins/{docId}
     //   uid, nickname, avatar, accentColor, note, createdAt
     //
@@ -47,17 +52,13 @@ service cloud.firestore {
     //   currentStage, currentCourse, updatedAt
     //
     // commitments/{commitmentId}
-    //   email, pace, courseId, active, welcomeEmailSent,
-    //   createdAt, updatedAt, uid
-    //   optional nickname
-    //   Private study-plan list. Only a signed-in user with a
-    //   verified email matching the saved address may create.
-    //   Only the moderator may read, update, or delete.
+    //   Legacy study-plan docs that copied email. New writes are denied.
+    //   Owner may read and delete their own leftover docs.
     //
     // moderators/{uid}
-    //   Optional grant document. Readable only by that signed-in
-    //   user so the UI can show moderator tools. Clients cannot
-    //   list or write these documents.
+    //   Super Admin grant. Readable only by that signed-in user.
+    //   Clients cannot list or write these documents.
+    //   role must be 'superAdmin' (legacy moderator:true still accepted).
     //
     // ===============================================================
 
@@ -71,20 +72,33 @@ service cloud.firestore {
         && request.auth.token.email is string;
     }
 
-    function isModerator() {
-      return verifiedEmail()
-        && (
-          request.auth.token.moderator == true
-          || exists(/databases/$(database)/documents/moderators/$(request.auth.uid))
-        );
+    function moderatorPath() {
+      return /databases/$(database)/documents/moderators/$(request.auth.uid);
     }
 
     function isSuperAdmin() {
-      return isModerator();
+      return verifiedEmail()
+        && exists(moderatorPath())
+        && (
+          get(moderatorPath()).data.role == 'superAdmin'
+          || get(moderatorPath()).data.moderator == true
+        );
+    }
+
+    function isModerator() {
+      return isSuperAdmin();
     }
 
     function groupPath(groupId) {
       return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    function memberPath(groupId, uid) {
+      return /databases/$(database)/documents/groups/$(groupId)/members/$(uid);
+    }
+
+    function membershipPath(uid, groupId) {
+      return /databases/$(database)/documents/users/$(uid)/memberships/$(groupId);
     }
 
     function isGroupHost(groupId) {
@@ -95,7 +109,7 @@ service cloud.firestore {
 
     function isGroupMember(groupId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+        && exists(memberPath(groupId, request.auth.uid));
     }
 
     function validCertId(value) {
@@ -126,6 +140,10 @@ service cloud.firestore {
       return value is string && value.size() >= 3 && value.size() <= 80;
     }
 
+    function validGroupDescription(value) {
+      return value is string && value.size() <= 280;
+    }
+
     function validInviteCode(value) {
       return value is string && value.size() >= 10 && value.size() <= 12
         && value.matches('^[A-Za-z0-9]+$');
@@ -133,6 +151,14 @@ service cloud.firestore {
 
     function validGroupPace(value) {
       return value is string && value in ['2-week', '4-week', '6-week', '8-week', '12-week'];
+    }
+
+    function validMaxMembers(value) {
+      return value is int && value >= 2 && value <= 20;
+    }
+
+    function groupCap(data) {
+      return ('maxMembers' in data) ? data.maxMembers : 20;
     }
 
     function validCallSchedule(data) {
@@ -177,7 +203,7 @@ service cloud.firestore {
 
     function validGroupCreate() {
       return request.resource.data.keys().hasOnly([
-          'name', 'certId', 'provider', 'hostUid', 'hostDisplayName', 'visibility',
+          'name', 'description', 'certId', 'provider', 'hostUid', 'hostDisplayName', 'visibility',
           'inviteCode', 'maxMembers', 'memberCount', 'startDate', 'status',
           'hostVideoCall', 'callSchedule', 'createdAt'
         ])
@@ -187,13 +213,14 @@ service cloud.firestore {
           'hostVideoCall', 'callSchedule', 'createdAt'
         ])
         && validGroupName(request.resource.data.name)
+        && (!('description' in request.resource.data) || validGroupDescription(request.resource.data.description))
         && validCertId(request.resource.data.certId)
         && validProviderForCert(request.resource.data.certId, request.resource.data.provider)
         && request.resource.data.hostUid == request.auth.uid
         && validNickname(request.resource.data.hostDisplayName)
         && request.resource.data.visibility in ['public', 'private']
         && validInviteCode(request.resource.data.inviteCode)
-        && request.resource.data.maxMembers == 20
+        && validMaxMembers(request.resource.data.maxMembers)
         && request.resource.data.memberCount == 1
         && request.resource.data.startDate is string
         && request.resource.data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -205,20 +232,24 @@ service cloud.firestore {
         && !('email' in request.resource.data);
     }
 
-    function joinCountUpdate() {
+    function occupancyStatus(count, cap) {
+      return count >= cap ? 'full' : 'open';
+    }
+
+    function joinCountUpdate(groupId) {
       return verifiedEmail()
         && resource.data.status == 'open'
-        && resource.data.maxMembers == 20
+        && validMaxMembers(groupCap(resource.data))
         && request.resource.data.memberCount == resource.data.memberCount + 1
-        && request.resource.data.memberCount <= 20
+        && request.resource.data.memberCount <= groupCap(resource.data)
+        && request.resource.data.maxMembers == resource.data.maxMembers
+        && existsAfter(memberPath(groupId, request.auth.uid))
+        && existsAfter(membershipPath(request.auth.uid, groupId))
         && (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
           || (
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'status'])
-            && (
-              (request.resource.data.memberCount < 20 && request.resource.data.status == 'open')
-              || (request.resource.data.memberCount == 20 && request.resource.data.status == 'full')
-            )
+            && request.resource.data.status == occupancyStatus(request.resource.data.memberCount, groupCap(resource.data))
           )
         );
     }
@@ -228,16 +259,19 @@ service cloud.firestore {
         && resource.data.status in ['open', 'full']
         && request.resource.data.memberCount == resource.data.memberCount - 1
         && request.resource.data.memberCount >= 0
-        && request.resource.data.memberCount <= 20
+        && request.resource.data.memberCount <= groupCap(resource.data)
+        && request.resource.data.maxMembers == resource.data.maxMembers
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount', 'status'])
-        && request.resource.data.status in ['open', 'full']
+        && request.resource.data.status == occupancyStatus(request.resource.data.memberCount, groupCap(resource.data))
         && (
-          isGroupHost(groupId)
-          || isSuperAdmin()
-          || (
-            exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
-            && !existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          (
+            exists(memberPath(groupId, request.auth.uid))
+            && !existsAfter(memberPath(groupId, request.auth.uid))
+            && !existsAfter(membershipPath(request.auth.uid, groupId))
+            && resource.data.hostUid != request.auth.uid
           )
+          || isGroupHost(groupId)
+          || isSuperAdmin()
         );
     }
 
@@ -245,19 +279,25 @@ service cloud.firestore {
       return request.resource.data.hostUid == resource.data.hostUid
         && request.resource.data.certId == resource.data.certId
         && request.resource.data.provider == resource.data.provider
-        && request.resource.data.maxMembers == 20
         && request.resource.data.memberCount == resource.data.memberCount
         && request.resource.data.createdAt == resource.data.createdAt
         && validGroupName(request.resource.data.name)
+        && (!('description' in request.resource.data) || validGroupDescription(request.resource.data.description))
         && validNickname(request.resource.data.hostDisplayName)
         && request.resource.data.visibility in ['public', 'private']
         && validInviteCode(request.resource.data.inviteCode)
+        && validMaxMembers(request.resource.data.maxMembers)
+        && request.resource.data.maxMembers >= request.resource.data.memberCount
         && request.resource.data.status in ['open', 'full', 'archived']
+        && (
+          request.resource.data.status == 'archived'
+          || request.resource.data.status == occupancyStatus(request.resource.data.memberCount, request.resource.data.maxMembers)
+        )
         && request.resource.data.hostVideoCall is bool
         && validCallSchedule(request.resource.data)
         && !('videoCallUrl' in request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['name', 'hostDisplayName', 'visibility', 'inviteCode', 'status', 'hostVideoCall', 'callSchedule', 'startDate']);
+          .hasOnly(['name', 'description', 'hostDisplayName', 'visibility', 'inviteCode', 'status', 'hostVideoCall', 'callSchedule', 'startDate', 'maxMembers']);
     }
 
     function canDeleteOwnOrModerate() {
@@ -310,30 +350,6 @@ service cloud.firestore {
     function validOptionalPace() {
       return !('pace' in request.resource.data)
         || validPace(request.resource.data.pace);
-    }
-
-    function validCommitmentEmail(value) {
-      return value is string
-        && value.size() >= 5
-        && value.size() <= 160
-        && value.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
-    }
-
-    function validCommitmentCreate() {
-      return verifiedEmail()
-        && request.resource.data.keys().hasOnly(['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt', 'uid', 'nickname'])
-        && request.resource.data.keys().hasAll(['email', 'pace', 'courseId', 'active', 'welcomeEmailSent', 'createdAt', 'updatedAt', 'uid'])
-        && validCommitmentEmail(request.resource.data.email)
-        && request.resource.data.email.lower() == request.auth.token.email.lower()
-        && request.resource.data.uid == request.auth.uid
-        && validPace(request.resource.data.pace)
-        && request.resource.data.courseId == 'genai-leader'
-        && request.resource.data.active == true
-        && request.resource.data.welcomeEmailSent == false
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
-        && (!('nickname' in request.resource.data)
-          || validNickname(request.resource.data.nickname));
     }
 
     function validNote(value) {
@@ -427,6 +443,21 @@ service cloud.firestore {
         && request.resource.data.updatedAt is timestamp;
     }
 
+    function isValidMembership(groupId) {
+      return request.resource.data.keys().hasOnly(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion'])
+        && request.resource.data.keys().hasAll(['groupId', 'courseId', 'pace', 'role', 'status', 'enrolledAt', 'schemaVersion'])
+        && request.resource.data.groupId == groupId
+        && validCertId(request.resource.data.courseId)
+        && validGroupPace(request.resource.data.pace)
+        && request.resource.data.role in ['host', 'member']
+        && request.resource.data.status == 'active'
+        && request.resource.data.enrolledAt == request.time
+        && request.resource.data.schemaVersion == 2
+        && !('email' in request.resource.data)
+        && !('nickname' in request.resource.data)
+        && !('name' in request.resource.data);
+    }
+
     function isValidCheckin() {
       return noPrivateIdentity()
         && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'note', 'createdAt'])
@@ -518,18 +549,23 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId
-        && (request.method == 'get' || request.method == 'delete' || isValidUser());
+      allow get: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if request.auth != null && request.auth.uid == userId && isValidUser();
+      allow delete: if request.auth != null && request.auth.uid == userId;
 
       match /memberships/{groupId} {
         allow read: if signedIn() && request.auth.uid == userId;
         allow create, update: if verifiedEmail()
           && request.auth.uid == userId
-          && request.resource.data.keys().hasOnly(['groupId', 'role', 'joinedAt'])
-          && request.resource.data.keys().hasAll(['groupId', 'role', 'joinedAt'])
-          && request.resource.data.groupId == groupId
-          && request.resource.data.role in ['host', 'member']
-          && request.resource.data.joinedAt is timestamp;
+          && isValidMembership(groupId)
+          && (
+            existsAfter(memberPath(groupId, userId))
+            || (
+              exists(groupPath(groupId))
+              && get(groupPath(groupId)).data.hostUid == userId
+            )
+          );
         allow delete: if (signedIn() && request.auth.uid == userId)
           || isSuperAdmin()
           || isGroupHost(groupId);
@@ -672,8 +708,9 @@ service cloud.firestore {
     }
 
     match /commitments/{commitmentId} {
-      allow create: if validCommitmentCreate();
-      allow read, update, delete: if isModerator();
+      allow create, update: if false;
+      allow read, delete: if isSuperAdmin()
+        || (verifiedEmail() && resource.data.uid == request.auth.uid);
     }
 
     match /inviteCodes/{code} {
@@ -706,9 +743,9 @@ service cloud.firestore {
         && hostedCountAfterCreate();
       allow update: if isSuperAdmin() && hostGroupUpdate()
         || isGroupHost(groupId) && hostGroupUpdate()
-        || joinCountUpdate() && existsAfter(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+        || joinCountUpdate(groupId)
         || leaveCountUpdate(groupId);
-      allow delete: if isSuperAdmin();
+      allow delete: if isSuperAdmin() || isGroupHost(groupId);
 
       match /private/{docId} {
         allow read: if docId == 'config'
@@ -736,6 +773,7 @@ service cloud.firestore {
           && request.resource.data.role in ['host', 'member']
           && validInviteCode(request.resource.data.joinCode)
           && request.resource.data.joinedAt == request.time
+          && existsAfter(membershipPath(uid, groupId))
           && (
             (
               request.resource.data.role == 'host'
@@ -745,13 +783,21 @@ service cloud.firestore {
             || (
               request.resource.data.role == 'member'
               && get(groupPath(groupId)).data.status == 'open'
-              && get(groupPath(groupId)).data.memberCount < 20
-              && get(groupPath(groupId)).data.maxMembers == 20
+              && get(groupPath(groupId)).data.memberCount < groupCap(get(groupPath(groupId)).data)
+              && validMaxMembers(groupCap(get(groupPath(groupId)).data))
               && request.resource.data.joinCode == get(groupPath(groupId)).data.inviteCode
+              && getAfter(groupPath(groupId)).data.memberCount == get(groupPath(groupId)).data.memberCount + 1
             )
           );
-        allow delete: if (verifiedEmail() && request.auth.uid == uid)
-          || isGroupHost(groupId)
+        allow delete: if (
+            verifiedEmail()
+            && request.auth.uid == uid
+            && get(groupPath(groupId)).data.hostUid != request.auth.uid
+          )
+          || (
+            isGroupHost(groupId)
+            && uid != request.auth.uid
+          )
           || isSuperAdmin();
         allow update: if false;
       }
@@ -770,7 +816,7 @@ service cloud.firestore {
           && validCertId(request.resource.data.certId)
           && request.resource.data.updatedAt == request.time
           && !('email' in request.resource.data);
-        allow delete: if (verifiedEmail() && request.auth.uid == uid) || isSuperAdmin();
+        allow delete: if (verifiedEmail() && request.auth.uid == uid) || isSuperAdmin() || isGroupHost(groupId);
       }
     }
 

@@ -12,22 +12,22 @@
   <meta property="og:description" content="Study AI, cloud &amp; tech certs together.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=20261228n">
-  <script src="js/redirect.js?v=20261228n"></script>
-  <script type="module" src="js/firebase-init.js?v=20261228n"></script>
-  <script src="js/catalog.js?v=20261228n" defer></script>
-  <script src="js/cert-catalog.js?v=20261228n" defer></script>
-  <script src="js/course-genai-leader.js?v=20261228n" defer></script>
-  <script src="js/pace.js?v=20261228n" defer></script>
-  <script src="js/pretest.js?v=20261228n" defer></script>
-  <script src="js/groups.js?v=20261228n" defer></script>
-  <script src="js/cyborg-avatar.js?v=20261228n" defer></script>
-  <script src="js/drawer-swipe.js?v=20261228n" defer></script>
-  <script src="js/hub-pages.js?v=20261228n" defer></script>
-  <script src="app.js?v=20261228n" defer></script>
-  <script src="js/platform.js?v=20261228n" defer></script>
-  <script src="js/groups-ui.js?v=20261228n" defer></script>
-  <script src="js/main.js?v=20261228n" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261229a">
+  <script src="js/redirect.js?v=20261229a"></script>
+  <script type="module" src="js/firebase-init.js?v=20261229a"></script>
+  <script src="js/catalog.js?v=20261229a" defer></script>
+  <script src="js/cert-catalog.js?v=20261229a" defer></script>
+  <script src="js/course-genai-leader.js?v=20261229a" defer></script>
+  <script src="js/pace.js?v=20261229a" defer></script>
+  <script src="js/pretest.js?v=20261229a" defer></script>
+  <script src="js/groups.js?v=20261229a" defer></script>
+  <script src="js/cyborg-avatar.js?v=20261229a" defer></script>
+  <script src="js/drawer-swipe.js?v=20261229a" defer></script>
+  <script src="js/hub-pages.js?v=20261229a" defer></script>
+  <script src="app.js?v=20261229a" defer></script>
+  <script src="js/platform.js?v=20261229a" defer></script>
+  <script src="js/groups-ui.js?v=20261229a" defer></script>
+  <script src="js/main.js?v=20261229a" defer></script>
 </head>
 <body class="is-landing">
   <a class="skip-link" id="skip-link" href="#landing-main">Skip to welcome</a>
@@ -72,6 +72,7 @@
       <button type="button" class="nav-btn" data-platform="open-active-hub" data-app-nav="hub">Hub</button>
       <button type="button" class="nav-btn" data-platform="show-groups" data-app-nav="groups">Groups</button>
       <button type="button" class="nav-btn" data-platform="show-manage" data-app-nav="manage" aria-label="Group Management">Manage</button>
+      <a class="nav-btn" href="admin.html" data-admin-nav hidden>Admin</a>
     </nav>
   </div>
 
@@ -144,7 +145,7 @@
               <svg viewBox="0 0 24 24" focusable="false"><circle cx="9" cy="8" r="3"></circle><circle cx="16" cy="9" r="2.4"></circle><path d="M3.5 18.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7"></path></svg>
             </span>
             <strong>Groups stay small</strong>
-            <span>Each group is capped at 20 members so the Chat Room and progress board stay useful.</span>
+            <span>Each group picks a size from 2 to 20 so the Chat Room and progress board stay useful.</span>
           </button>
           <p class="expect-detail" id="expect-detail-cap" hidden>When a group reaches 20 members it closes to new joins. You can create another group for the same certification.</p>
         </article>
@@ -266,32 +267,30 @@
           <section class="card commit-card" id="commit-panel-hub" data-commit-root aria-labelledby="commit-title-hub">
             <div data-commit-prompt>
               <h2 id="commit-title-hub">Do you want to commit?</h2>
-              <p class="section-copy">Save your study plan and pace. You can open your mail app afterward if you want a copy.</p>
+              <p class="section-copy">Yes, I'm in enrolls you in the selected study group with your Google account. No extra email is stored.</p>
+              <div class="pace-choices" data-commit-paces role="group" aria-label="Study pace for this group"></div>
               <div class="commit-actions">
                 <button type="button" class="btn btn-primary" data-commit-action="yes">Yes, I'm in</button>
                 <button type="button" class="btn btn-ghost" data-commit-action="not-yet">Not yet</button>
               </div>
+              <p class="invite-feedback" data-commit-feedback role="status" aria-live="polite"></p>
             </div>
             <form data-commit-form hidden novalidate>
               <h2>Do you want to commit?</h2>
               <p class="section-copy">We'll use your <span data-commit-pace-label>2-Week Pace</span>. Switch if you want a different rhythm.</p>
-              <div class="pace-choices" role="group" aria-label="Study pace for emails">
-                <button type="button" class="btn btn-ghost pace-choice" data-pace-choice="2-week" aria-pressed="true">2-Week Pace (~4 hrs/week)</button>
-                <button type="button" class="btn btn-ghost pace-choice" data-pace-choice="4-week" aria-pressed="false">4-Week Pace (~2 hrs/week)</button>
-              </div>
-              <label for="commit-email-hub">Your email</label>
-              <input class="search-field commit-email" id="commit-email-hub" type="email" maxlength="160" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
-              <p class="privacy-note">Sign in with Google to save this plan. You can open your mail app afterward if you want a copy.</p>
-              <button type="submit" class="btn btn-primary">Save my study plan</button>
+              <div class="pace-choices" data-commit-paces role="group" aria-label="Study pace for this group"></div>
+              <p class="privacy-note">Sign in with Google to enroll. You can open your mail app afterward if you want a copy of the plan.</p>
+              <button type="submit" class="btn btn-primary">Yes, I'm in</button>
               <p class="invite-feedback" data-commit-feedback role="status" aria-live="polite"></p>
             </form>
             <div data-commit-done hidden>
               <h2>You're committed!</h2>
-              <p class="section-copy" data-commit-done-copy>Your study plan is saved. Open the email button if you want to send it from your mail app.</p>
+              <p class="section-copy" data-commit-done-copy>Your study plan is ready. Open the email button if you want to send it from your mail app.</p>
               <div class="commit-actions">
                 <a class="btn btn-primary" data-commit-mailto href="mailto:">Open study plan email</a>
                 <button type="button" class="btn btn-ghost" data-pace-action="download-txt">Download plan</button>
                 <button type="button" class="btn btn-ghost" data-pace-action="download-ics">Add to calendar</button>
+                <button type="button" class="btn btn-ghost" data-commit-action="leave" data-commit-leave hidden>Leave group</button>
               </div>
             </div>
             <p class="section-copy" data-commit-note hidden>No pressure — browse anytime.</p>
@@ -627,6 +626,17 @@
   </div>
 
   <p class="beta-toast" id="beta-toast" hidden role="status" aria-live="polite"></p>
+
+  <div class="dialog-backdrop" id="leave-sheet" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="leave-sheet-title" aria-describedby="leave-sheet-copy">
+      <h2 id="leave-sheet-title">Leave this group?</h2>
+      <p id="leave-sheet-copy">You can enroll again later if a spot is open.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" data-groups-action="cancel-leave">Stay in the group</button>
+        <button type="button" class="btn btn-danger" data-groups-action="confirm-leave">Leave group</button>
+      </div>
+    </div>
+  </div>
 
   <div class="dialog-backdrop" id="invite-dialog" hidden>
     <div class="dialog invite-dialog" role="dialog" aria-modal="true" aria-labelledby="invite-dialog-title">
