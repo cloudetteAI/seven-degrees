@@ -343,11 +343,32 @@
     return Math.ceil(header.getBoundingClientRect().height);
   }
 
+  function prefersReducedMotion() {
+    try {
+      return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function isPhoneLayout() {
+    try {
+      return window.matchMedia && window.matchMedia("(max-width: 759px)").matches;
+    } catch (err) {
+      return window.innerWidth <= 759;
+    }
+  }
+
   function stickyHeaderOffset() {
     var extra = 0;
+    var chipBar = document.getElementById("hub-chip-bar");
     var hubNav = document.getElementById("hub-nav");
-    if (hubNav && document.body.classList.contains("is-hub") && !document.body.classList.contains("hub-locked")) {
-      extra = Math.ceil(hubNav.getBoundingClientRect().height);
+    var stickyNode = chipBar || hubNav;
+    if (stickyNode && document.body.classList.contains("is-hub") && !document.body.classList.contains("hub-locked")) {
+      var navStyle = window.getComputedStyle(stickyNode);
+      if (navStyle.position === "sticky" || navStyle.position === "fixed") {
+        extra = Math.ceil(stickyNode.getBoundingClientRect().height);
+      }
     }
     return headerHeight() + extra + 12;
   }
@@ -356,10 +377,55 @@
     document.documentElement.style.setProperty("--sticky-header-h", headerHeight() + "px");
   }
 
+  function scrollBehavior() {
+    return prefersReducedMotion() ? "auto" : "smooth";
+  }
+
   function scrollSectionIntoView(section) {
     syncStickyHeaderOffset();
     var top = section.getBoundingClientRect().top + window.scrollY - stickyHeaderOffset();
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    window.scrollTo({ top: Math.max(0, top), behavior: scrollBehavior() });
+  }
+
+  function hubToolButtons() {
+    return [
+      document.querySelector(".progress-toggle"),
+      document.querySelector(".invite-toggle"),
+      document.querySelector(".toolbar-toggle")
+    ].filter(Boolean);
+  }
+
+  function placeHubTools() {
+    var header = document.querySelector(".platform-top");
+    var tools = document.getElementById("hub-tool-chips");
+    var nav = document.getElementById("app-nav");
+    if (!header || !tools || !nav) return;
+    var buttons = hubToolButtons();
+    if (isPhoneLayout()) {
+      buttons.forEach(function (btn) { tools.appendChild(btn); });
+    } else {
+      buttons.forEach(function (btn) { header.insertBefore(btn, nav); });
+    }
+  }
+
+  function hubViewTitle(view) {
+    var page = NAV.filter(function (item) { return item.id === view; })[0];
+    return page ? page.label : "Overview";
+  }
+
+  function updateHubViewTitle() {
+    var title = document.getElementById("hub-view-title");
+    if (!title) return;
+    title.textContent = hubViewTitle(ui.view);
+  }
+
+  function scrollToHubViewTitle() {
+    var title = document.getElementById("hub-view-title");
+    if (!title || title.hidden) {
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
+      return;
+    }
+    scrollSectionIntoView(title);
   }
 
   function pageFromHash(hash) {
@@ -446,14 +512,28 @@
       nav.appendChild(btn);
     });
     var current = nav.querySelector("[aria-current='page']");
-    if (current) {
-      var nextLeft = current.offsetLeft - 12;
-      if (typeof nav.scrollTo === "function") {
-        nav.scrollTo({ left: Math.max(0, nextLeft), behavior: "smooth" });
+    var scroller = document.getElementById("hub-chip-bar") || nav;
+    if (current && scroller) {
+      var nextLeft = scroller.scrollLeft;
+      if (ui.view === "overview" && isPhoneLayout()) {
+        nextLeft = 0;
       } else {
-        nav.scrollLeft = Math.max(0, nextLeft);
+        var scrollerRect = scroller.getBoundingClientRect();
+        var currentRect = current.getBoundingClientRect();
+        if (currentRect.left < scrollerRect.left + 8) {
+          nextLeft -= (scrollerRect.left + 8 - currentRect.left);
+        } else if (currentRect.right > scrollerRect.right - 8) {
+          nextLeft += (currentRect.right - scrollerRect.right + 8);
+        }
+      }
+      nextLeft = Math.max(0, nextLeft);
+      if (typeof scroller.scrollTo === "function") {
+        scroller.scrollTo({ left: nextLeft, behavior: scrollBehavior() });
+      } else {
+        scroller.scrollLeft = nextLeft;
       }
     }
+    updateHubViewTitle();
     syncStickyHeaderOffset();
   }
 
@@ -486,7 +566,7 @@
       root.StudyPlatform.onViewChange(nextView);
     }
     if (opts.updateHash !== false) writePageHash(nextView, opts.replaceHash ? "replace" : "push");
-    if (shouldScroll) window.scrollTo(0, 0);
+    if (shouldScroll) scrollToHubViewTitle();
   }
 
   function renderProgress() {
@@ -1583,7 +1663,11 @@
       document.addEventListener("keydown", function (event) {
         if (event.key === "Escape" && !els.resetDialog.hidden) closeReset();
       });
-      window.addEventListener("resize", syncStickyHeaderOffset);
+      window.addEventListener("resize", function () {
+        placeHubTools();
+        syncStickyHeaderOffset();
+      });
+      placeHubTools();
       window.addEventListener("hashchange", function () {
         if (!started) return;
         if (root.HubPages && root.HubPages.isIgnorableHash(window.location.hash)) return;
@@ -1669,4 +1753,10 @@
       };
     }
   };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", placeHubTools);
+  } else {
+    placeHubTools();
+  }
 })(window);
