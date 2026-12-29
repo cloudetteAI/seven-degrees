@@ -184,6 +184,8 @@ These keys stay on the device. Sign-out clears profile, pace, commitment, and co
 - Existing groups keep `maxMembers` 20 and continue to work. Missing `maxMembers` is treated as 20 in the client.
 - Older memberships with `joinedAt` stay readable. The client rewrites them to the new membership fields the next time the owner loads My groups.
 - Host chat notification emails, when sending is wired up outside the app, include only the group name, the number of new Chat Room posts, and a link back to the chat. Message text and poster names stay out of that email.
+- A Chat Room `groupId` is accepted only for a group the poster belongs to or hosts.
+- When a host removes a member, the host deletes that member's `groups/{gid}/members/{uid}` doc and that member's `users/{uid}/memberships/{gid}` doc in one batch. The host cannot delete memberships for a different group.
 
 ## Planned Phase 2 changes
 

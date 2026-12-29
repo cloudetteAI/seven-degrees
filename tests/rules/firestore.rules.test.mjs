@@ -164,6 +164,15 @@ async function seed() {
       joinCode: INVITE,
       joinedAt: new Date()
     });
+    await setDoc(doc(db, "groups", GROUP, "members", UIDS.owner), {
+      uid: UIDS.owner,
+      nickname: "Owner",
+      avatar: "owl",
+      accentColor: "teal",
+      role: "member",
+      joinCode: INVITE,
+      joinedAt: new Date()
+    });
     await setDoc(doc(db, "groups", PRIVATE_GROUP, "members", UIDS.host), {
       uid: UIDS.host,
       nickname: "Host",
@@ -509,7 +518,7 @@ describe("course collections", () => {
     await assertSucceeds(setDoc(doc(db, "courses", COURSE, "weeks", WEEK, "comments", "comment-other"), postFields(UIDS.other, {
       text: "Studying tonight"
     })));
-    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-other"), postFields(UIDS.other, {
+    await assertSucceeds(setDoc(doc(dbFor("member"), "courses", COURSE, "helpBoard", "q-other"), postFields(UIDS.member, {
       text: "Where is the quiz?",
       groupId: GROUP
     })));
@@ -862,7 +871,7 @@ describe("author message edits and chat timestamps", () => {
       text: "Client time",
       createdAt: new Date("2020-01-01T00:00:00Z")
     })));
-    await assertSucceeds(setDoc(doc(db, "courses", COURSE, "helpBoard", "q-stamped"), postFields(UIDS.other, {
+    await assertSucceeds(setDoc(doc(dbFor("member"), "courses", COURSE, "helpBoard", "q-stamped"), postFields(UIDS.member, {
       text: "Server time",
       groupId: GROUP
     })));
@@ -924,5 +933,94 @@ describe("host chatPostEmail", () => {
     }));
     await assertFails(getDoc(doc(dbFor("member"), "users", UIDS.host, "memberships", GROUP)));
     await assertSucceeds(getDoc(hostMembership));
+  });
+});
+
+describe("Chat Room groupId membership", () => {
+  it("lets a member and the host post with their groupId, and rejects non-members and spoofed ids", async () => {
+    await assertSucceeds(setDoc(doc(dbFor("member"), "courses", COURSE, "helpBoard", "q-member"), postFields(UIDS.member, {
+      text: "Member question",
+      groupId: GROUP
+    })));
+    await assertSucceeds(setDoc(doc(dbFor("member"), "courses", COURSE, "helpBoard", "q-member", "replies", "r-member"), postFields(UIDS.member, {
+      text: "Member reply",
+      groupId: GROUP
+    })));
+    await assertSucceeds(setDoc(doc(dbFor("host"), "courses", COURSE, "helpBoard", "q-host"), postFields(UIDS.host, {
+      text: "Host question",
+      groupId: GROUP
+    })));
+    await assertSucceeds(setDoc(doc(dbFor("host"), "courses", COURSE, "helpBoard", "q-host", "replies", "r-host"), postFields(UIDS.host, {
+      text: "Host reply",
+      groupId: GROUP
+    })));
+    await assertFails(setDoc(doc(dbFor("other"), "courses", COURSE, "helpBoard", "q-nonmember"), postFields(UIDS.other, {
+      text: "Not a member",
+      groupId: GROUP
+    })));
+    await assertFails(setDoc(doc(dbFor("other"), "courses", COURSE, "helpBoard", "q-member", "replies", "r-nonmember"), postFields(UIDS.other, {
+      text: "Not a member reply",
+      groupId: GROUP
+    })));
+    await assertFails(setDoc(doc(dbFor("member"), "courses", COURSE, "helpBoard", "q-spoof"), postFields(UIDS.member, {
+      text: "Spoofed group",
+      groupId: PRIVATE_GROUP
+    })));
+    await assertFails(setDoc(doc(dbFor("member"), "courses", COURSE, "helpBoard", "q-member", "replies", "r-spoof"), postFields(UIDS.member, {
+      text: "Spoofed reply",
+      groupId: PRIVATE_GROUP
+    })));
+  });
+});
+
+describe("host member removal", () => {
+  it("lets the host delete a member and that member's membership for the same group only", async () => {
+    const hostDb = dbFor("host");
+    const batch = writeBatch(hostDb);
+    batch.delete(doc(hostDb, "groups", GROUP, "members", UIDS.member));
+    batch.delete(doc(hostDb, "users", UIDS.member, "memberships", GROUP));
+    batch.update(doc(hostDb, "groups", GROUP), { memberCount: 1, status: "open" });
+    await assertSucceeds(batch.commit());
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "groups", GROUP, "members", UIDS.member), {
+        uid: UIDS.member,
+        nickname: "Member",
+        avatar: "fox",
+        accentColor: "blue",
+        role: "member",
+        joinCode: INVITE,
+        joinedAt: new Date()
+      });
+      await setDoc(doc(context.firestore(), "users", UIDS.member, "memberships", GROUP), {
+        groupId: GROUP,
+        courseId: "genai-leader",
+        pace: "4-week",
+        role: "member",
+        status: "active",
+        enrolledAt: new Date(),
+        schemaVersion: 2
+      });
+      await setDoc(doc(context.firestore(), "groups", "group-other-host"), groupDoc({
+        name: "Other Host Circle",
+        hostUid: UIDS.other,
+        inviteCode: "OTHERHOST1",
+        memberCount: 1
+      }));
+      await setDoc(doc(context.firestore(), "users", UIDS.member, "memberships", "group-other-host"), {
+        groupId: "group-other-host",
+        courseId: "genai-leader",
+        pace: "2-week",
+        role: "member",
+        status: "active",
+        enrolledAt: new Date(),
+        schemaVersion: 2
+      });
+    });
+
+    await assertFails(deleteDoc(doc(dbFor("member"), "users", UIDS.owner, "memberships", GROUP)));
+    await assertFails(deleteDoc(doc(dbFor("other"), "users", UIDS.member, "memberships", GROUP)));
+    await assertFails(deleteDoc(doc(dbFor("host"), "users", UIDS.member, "memberships", "group-other-host")));
+    await assertSucceeds(deleteDoc(doc(dbFor("host"), "users", UIDS.member, "memberships", GROUP)));
   });
 });
