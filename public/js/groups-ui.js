@@ -1723,20 +1723,7 @@
     commit.appendChild(done);
     commit.appendChild(el("p", { className: "section-copy", "data-commit-note": true, hidden: true, text: "No pressure — browse anytime." }));
     rootNode.appendChild(commit);
-    var paces = cat.pacesForCert(group.certId);
     if (!state.selectedPace) state.selectedPace = cat.defaultPace(group.certId);
-    var paceRow = el("div", { className: "pace-choices", role: "group", "aria-label": "Study pace" });
-    paces.forEach(function (pace) {
-      paceRow.appendChild(el("button", {
-        type: "button",
-        className: "btn btn-ghost pace-choice" + (state.selectedPace === pace.id ? " is-selected" : ""),
-        "data-groups-action": "select-pace",
-        "data-pace": pace.id,
-        "aria-pressed": state.selectedPace === pace.id ? "true" : "false",
-        text: pace.label + " (" + pace.hoursLabel + ")"
-      }));
-    });
-    rootNode.appendChild(paceRow);
     var plan = currentPlan();
     var grid = el("div", { className: "plan-grid" });
     (plan && plan.weeks || []).forEach(function (week) {
