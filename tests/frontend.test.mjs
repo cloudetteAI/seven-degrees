@@ -54,7 +54,7 @@ describe("7 Degrees Firebase frontend", () => {
 
   it("hardens Firestore rules for profiles, weekly posts, help board, and progress board", () => {
     const rules = read("firestore.rules");
-    assert.match(rules, /allow read, write: if request\.auth != null && request\.auth\.uid == userId/);
+    assert.match(rules, /allow get: if \(request\.auth != null && request\.auth\.uid == userId\) \|\| isSuperAdmin\(\);/);
     assert.match(rules, /value\.size\(\) >= 1 && value\.size\(\) <= 7/);
     assert.match(rules, /validNickname\(request\.resource\.data\.nickname\)/);
     assert.match(rules, /match \/courses\/\{courseId\}\/helpBoard\/\{questionId\}/);
@@ -67,8 +67,8 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(rules, /function isModerator\(\)/);
     assert.match(rules, /function verifiedEmail\(\)/);
     assert.match(rules, /request\.auth\.token\.email_verified == true/);
-    assert.match(rules, /request\.auth\.token\.moderator == true/);
-    assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/moderators\/\$\(request\.auth\.uid\)\)/);
+    assert.match(rules, /get\(moderatorPath\(\)\)\.data\.role == 'superAdmin'/);
+    assert.match(rules, /exists\(moderatorPath\(\)\)/);
     assert.match(rules, /match \/moderators\/\{uid\}/);
     assert.match(rules, /allow get: if signedIn\(\) && request\.auth\.uid == uid;/);
     assert.match(rules, /allow list, write: if false;/);
@@ -135,7 +135,7 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(platform, /claims\.moderator === true/);
     assert.match(platform, /"moderators"/);
     assert.match(platform, /emailVerified/);
-    assert.match(rules, /request\.auth\.token\.moderator == true/);
+    assert.match(rules, /role == 'superAdmin'/);
     assert.equal(tests.toLowerCase().includes("@" + "gmail.com"), false);
   });
 
@@ -303,6 +303,7 @@ describe("7 Degrees Firebase frontend", () => {
       "js/cert-catalog.js",
       "js/groups.js",
       "js/groups-ui.js",
+      "js/admin.js",
       "js/course-genai-leader.js",
       "js/cyborg-avatar.js",
       "js/drawer-swipe.js",
@@ -319,21 +320,21 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261228n",
-      "js/redirect.js?v=20261228n",
-      "js/firebase-init.js?v=20261228n",
-      "js/cyborg-avatar.js?v=20261228n",
-      "js/drawer-swipe.js?v=20261228n",
-      "js/hub-pages.js?v=20261228n",
-      "js/cert-catalog.js?v=20261228n",
-      "js/groups.js?v=20261228n",
-      "js/groups-ui.js?v=20261228n",
-      "app.js?v=20261228n"
+      "styles.css?v=20261229a",
+      "js/redirect.js?v=20261229a",
+      "js/firebase-init.js?v=20261229a",
+      "js/cyborg-avatar.js?v=20261229a",
+      "js/drawer-swipe.js?v=20261229a",
+      "js/hub-pages.js?v=20261229a",
+      "js/cert-catalog.js?v=20261229a",
+      "js/groups.js?v=20261229a",
+      "js/groups-ui.js?v=20261229a",
+      "app.js?v=20261229a"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261228n/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261228n/);
+    assert.match(privacy, /styles\.css\?v=20261229a/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229a/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -529,7 +530,7 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(html, /data-expect-card="pace"/);
     assert.match(html, /data-expect-card="study"/);
     assert.match(html, /25- or 50-question Practice Pre-Test/);
-    assert.match(html, /capped at 20 members/);
+    assert.match(html, /size from 2 to 20/);
     assert.match(html, /id="home-open-groups"/);
     assert.match(html, /id="home-groups-empty"/);
     assert.match(html, /Join by invite code/);

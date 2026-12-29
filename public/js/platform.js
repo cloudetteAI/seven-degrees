@@ -470,7 +470,8 @@
       var fb = firebase();
       if (!fb || !user.uid) return;
       var snap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "moderators", user.uid));
-      state.isModerator = Boolean(snap && typeof snap.exists === "function" ? snap.exists() : snap && snap.exists);
+      var grant = snap && typeof snap.exists === "function" ? (snap.exists() ? (snap.data() || {}) : null) : (snap && snap.exists ? snap : null);
+      state.isModerator = Boolean(grant && (grant.role === "superAdmin" || grant.moderator === true));
     } catch (err) {
       state.isModerator = false;
     }
@@ -1223,42 +1224,17 @@
   }
 
   async function saveCommitment(details) {
-    var fb = firebase();
-    if (!fb || !state.firebaseReady) {
-      throw new Error("unavailable");
-    }
     if (!state.session || !state.session.uid) {
       throw new Error("sign-in required");
     }
-    if (state.session.emailVerified !== true || !state.session.email) {
+    if (state.session.emailVerified !== true) {
       throw new Error("verified email required");
     }
-    var email = String((details && details.email) || "").trim().toLowerCase();
-    var sessionMail = String(state.session.email || "").trim().toLowerCase();
-    var pace = sanitizePace(details && details.pace) || currentPaceId();
-    if (!email || email.length < 5 || email.length > 160 || !looksLikeEmail(email)) {
-      throw new Error("invalid email");
+    if (!root.StudyGroupsUi || typeof root.StudyGroupsUi.enrollInGroup !== "function") {
+      throw new Error("unavailable");
     }
-    if (email !== sessionMail) {
-      throw new Error("email mismatch");
-    }
-    var payload = {
-      email: email,
-      pace: pace,
-      courseId: "genai-leader",
-      active: true,
-      welcomeEmailSent: false,
-      uid: state.session.uid,
-      createdAt: fb.firestoreMod.serverTimestamp(),
-      updatedAt: fb.firestoreMod.serverTimestamp()
-    };
-    var nickname = sessionNickname();
-    if (nickname) payload.nickname = nickname;
-    await fb.firestoreMod.addDoc(
-      fb.firestoreMod.collection(fb.db, "commitments"),
-      payload
-    );
-    return payload;
+    var groupId = root.StudyGroupsUi.activeGroupId ? root.StudyGroupsUi.activeGroupId() : "";
+    return root.StudyGroupsUi.enrollInGroup(groupId, details && details.pace);
   }
 
   function openProfileDialog(force) {

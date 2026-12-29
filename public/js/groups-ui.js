@@ -11,6 +11,10 @@
     activeGroup: null,
     activeGroupId: "genai-leader",
     selectedPace: "",
+    memberships: {},
+    confirmLeave: null,
+    createSize: 20,
+    pendingInviteCode: "",
     switcherOpen: false,
     browseQuery: "",
     browseProvider: "all",
@@ -46,17 +50,38 @@
     return root.StudyFirebase || null;
   }
 
+  function demoMode() {
+    try {
+      return /(?:\?|&)demo=1(?:&|$)/.test(String((root.location && root.location.search) || ""));
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function demoAdmin() {
+    try {
+      return demoMode() && /(?:\?|&)admin=1(?:&|$)/.test(String((root.location && root.location.search) || ""));
+    } catch (err) {
+      return false;
+    }
+  }
+
   function session() {
+    if (demoMode()) {
+      return { uid: demoAdmin() ? "demo-admin" : "demo-bee", emailVerified: true, email: "bee@example.test" };
+    }
     var api = platform();
     return api && typeof api.getSession === "function" ? api.getSession() : null;
   }
 
   function isSignedIn() {
+    if (demoMode()) return true;
     var api = platform();
     return Boolean(api && api.isSignedIn && api.isSignedIn());
   }
 
   function isAdmin() {
+    if (demoAdmin()) return true;
     var api = platform();
     return Boolean(api && api.isModerator && api.isModerator());
   }
@@ -96,6 +121,7 @@
   var ACTIVE_GROUP_KEY = "studyGroup.activeGroup.v1";
 
   function previewMode() {
+    if (demoMode()) return true;
     var api = platform();
     return !firebase() || (api && api.isPreview && api.isPreview());
   }
@@ -188,7 +214,7 @@
       hostDisplayName: "Host",
       visibility: "public",
       inviteCode: "PREVIEW02",
-      maxMembers: 20,
+      maxMembers: 8,
       memberCount: 6,
       startDate: "2027-01-12",
       status: "open",
@@ -201,15 +227,104 @@
   function seedPreview() {
     var flagship = groupsApi().flagshipPreview("Host");
     var circle = previewCircle();
-    state.groups = [flagship, circle];
+    var full = {
+      id: "preview-full-circle",
+      name: "Azure Security Sprint",
+      certId: "azure-az500",
+      provider: "Microsoft Azure",
+      hostUid: "preview-host-2",
+      hostDisplayName: "Nia",
+      visibility: "public",
+      inviteCode: "PREVIEW03",
+      maxMembers: 4,
+      memberCount: 4,
+      startDate: "2027-02-02",
+      status: "full",
+      hostVideoCall: false,
+      callSchedule: null,
+      createdAt: "preview",
+      description: "A small exam sprint."
+    };
+    state.groups = [flagship, circle, full];
     state.myGroups = isSignedIn() ? [flagship, circle] : [];
-    state.allGroups = isAdmin() ? [flagship, circle] : [];
+    state.allGroups = isAdmin() ? [flagship, circle, full] : [];
+    state.memberships = {};
+    (state.myGroups || []).forEach(function (group) {
+      state.memberships[group.id] = {
+        groupId: group.id,
+        courseId: group.certId,
+        pace: group.certId === "genai-leader" ? "2-week" : "4-week",
+        role: group.hostUid === "super-admin" || group.id === groupsApi().FLAGSHIP_GROUP_ID ? "member" : "member",
+        status: "active",
+        enrolledAt: "preview",
+        schemaVersion: 2
+      };
+    });
   }
 
   function groupFromSnap(snap) {
     var data = snap.data() || {};
     data.id = snap.id;
     return data;
+  }
+
+  function defaultPaceFor(group) {
+    var cat = catalog();
+    if (state.selectedPace) return state.selectedPace;
+    if (cat && group && group.certId) return cat.defaultPace(group.certId);
+    return "2-week";
+  }
+
+  function membershipWrite(group, role, pace, fb) {
+    var payload = groupsApi().membershipPayload(group, role, pace || defaultPaceFor(group));
+    payload.enrolledAt = fb.firestoreMod.serverTimestamp();
+    return payload;
+  }
+
+  function occupancyNode(group) {
+    var api = groupsApi();
+    var cap = api.groupCap(group);
+    var count = Math.min(cap, api.memberCountOf(group));
+    var wrap = el("div", { className: "enroll-meter" });
+    wrap.appendChild(el("p", { className: "group-meta enroll-label", text: api.enrolledLabel(group) }));
+    var bar = el("div", {
+      className: "enroll-bar",
+      role: "progressbar",
+      "aria-valuemin": "0",
+      "aria-valuemax": String(cap),
+      "aria-valuenow": String(count),
+      "aria-label": api.enrolledLabel(group)
+    });
+    var fill = el("span", { className: "enroll-bar-fill" });
+    fill.style.width = Math.round((count / cap) * 100) + "%";
+    bar.appendChild(fill);
+    wrap.appendChild(bar);
+    if (api.isGroupFull(group)) wrap.appendChild(el("span", { className: "full-chip", text: "Full" }));
+    return wrap;
+  }
+
+  function sizePicker(selected, minCap) {
+    var api = groupsApi();
+    var current = api.clampMaxMembers(selected || api.DEFAULT_MAX_MEMBERS);
+    var floor = Math.max(api.MIN_MEMBERS, Number(minCap) || api.MIN_MEMBERS);
+    var wrap = el("div", { className: "size-picker", role: "group", "aria-label": "Group size" });
+    wrap.appendChild(el("p", { className: "composer-label", text: "Group size" }));
+    var row = el("div", { className: "chip-row size-chip-row" });
+    for (var n = api.MIN_MEMBERS; n <= api.MAX_MEMBERS; n += 1) {
+      row.appendChild(el("button", {
+        type: "button",
+        className: "chip size-chip" + (n === current ? " is-selected" : ""),
+        "data-groups-action": "pick-size",
+        "data-size": String(n),
+        "aria-pressed": n === current ? "true" : "false",
+        disabled: n < floor,
+        text: String(n)
+      }));
+    }
+    wrap.appendChild(row);
+    wrap.appendChild(el("input", { type: "hidden", id: "groups-create-size", value: String(current) }));
+    wrap.appendChild(el("p", { className: "privacy-note", text: "Pick 2 to 20. 20 is the hard maximum." }));
+    return wrap;
   }
 
   async function ensureFlagshipGroup() {
@@ -251,11 +366,7 @@
       groupId: api.FLAGSHIP_GROUP_ID,
       createdAt: fb.firestoreMod.serverTimestamp()
     });
-    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", api.FLAGSHIP_GROUP_ID), {
-      groupId: api.FLAGSHIP_GROUP_ID,
-      role: "host",
-      joinedAt: fb.firestoreMod.serverTimestamp()
-    });
+    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", api.FLAGSHIP_GROUP_ID), membershipWrite(api.flagshipPreview(profile().nickname || "Host"), "host", "2-week", fb));
     await batch.commit();
   }
 
@@ -288,24 +399,35 @@
     var fb = firebase();
     var snap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "users", user.uid, "memberships"));
     var ids = [];
-    snap.forEach(function (docSnap) { ids.push(docSnap.id); });
+    var memberships = {};
+    snap.forEach(function (docSnap) {
+      ids.push(docSnap.id);
+      memberships[docSnap.id] = docSnap.data() || {};
+    });
     var mine = [];
     for (var i = 0; i < ids.length; i += 1) {
       try {
         var groupSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", ids[i]));
-        if (groupSnap.exists()) mine.push(groupFromSnap(groupSnap));
-      } catch (err) {}
-    }
-    var flagship = mine.filter(function (group) { return group.id === groupsApi().FLAGSHIP_GROUP_ID; })[0];
-    if (!flagship) {
-      try {
-        var flagSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", groupsApi().FLAGSHIP_GROUP_ID));
-        if (flagSnap.exists()) mine.unshift(groupFromSnap(flagSnap));
-        else mine.unshift(groupsApi().flagshipPreview(profile().nickname || "Host"));
+        if (groupSnap.exists()) {
+          var group = groupFromSnap(groupSnap);
+          mine.push(group);
+          var membership = memberships[ids[i]] || {};
+          if (!membership.schemaVersion || membership.schemaVersion < 2 || !membership.enrolledAt) {
+            try {
+              await fb.firestoreMod.setDoc(
+                fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i]),
+                membershipWrite(group, membership.role === "host" || group.hostUid === user.uid ? "host" : "member", membership.pace || defaultPaceFor(group), fb)
+              );
+            } catch (migrateErr) {}
+          }
+        } else {
+          try { await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i])); } catch (staleErr) {}
+        }
       } catch (err) {
-        mine.unshift(groupsApi().flagshipPreview(profile().nickname || "Host"));
+        try { await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", ids[i])); } catch (staleErr) {}
       }
     }
+    state.memberships = memberships;
     state.myGroups = mine;
     if (!state.activeGroupId) writeActiveGroupId(readActiveGroupId());
   }
@@ -403,7 +525,8 @@
         visibility: "Choose public or private.",
         schedule: "Pick a Sunday time and timezone for the video call.",
         videoCallUrl: "Use an https:// Zoom, Google Meet, or Microsoft Teams link.",
-        hostLimit: "You can host up to 2 active groups."
+        hostLimit: "You can host up to 2 active groups.",
+        maxMembers: "Pick a group size from 2 to 20."
       };
       setFeedback(reasons[checked.reason] || "Check the group details and try again.");
       return;
@@ -442,11 +565,10 @@
       groupId: groupRef.id,
       createdAt: fb.firestoreMod.serverTimestamp()
     });
-    batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupRef.id), {
-      groupId: groupRef.id,
-      role: "host",
-      joinedAt: fb.firestoreMod.serverTimestamp()
-    });
+    batch.set(
+      fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupRef.id),
+      membershipWrite({ id: groupRef.id, certId: value.certId }, "host", defaultPaceFor({ certId: value.certId }), fb)
+    );
     batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "hosting"), nextHosted);
     await batch.commit();
     setFeedback("Study group created.");
@@ -475,7 +597,7 @@
       var groupSnap = await fb.firestoreMod.getDoc(fb.firestoreMod.doc(fb.db, "groups", resolvedId));
       if (groupSnap.exists()) return groupFromSnap(groupSnap);
     } catch (err) {}
-    return { id: resolvedId, inviteCode: code, visibility: "private", name: "Private study group", status: "open", memberCount: 0, maxMembers: 20 };
+    return { id: resolvedId, inviteCode: code, visibility: "private", name: "Private study group", status: "open", memberCount: 0, maxMembers: 20, certId: "genai-leader" };
   }
 
   async function joinGroup(groupId, code) {
@@ -496,78 +618,209 @@
       return;
     }
     var joinCheck = api.canJoinGroup(group.memberCount != null ? group : { maxMembers: 20, memberCount: 0, status: "open" });
-    if (group.memberCount != null && !joinCheck.ok) {
-      setFeedback(joinCheck.reason === "full" ? "This group is full (20 members)." : "This group is not open to join.");
+    if (group.memberCount != null && !joinCheck.ok && !isMemberOf(group.id)) {
+      setFeedback(joinCheck.reason === "full" ? "This group is full." : "This group is not open to join.");
       return;
     }
+    writeActiveGroupId(group.id);
+    if (code) state.pendingInviteCode = code;
+    setFeedback("Open Hub and tap Yes, I'm in to enroll in this group.");
+    if (platform() && platform().showHub) platform().showHub("overview");
+    await loadGroupDetail(group.id);
+    render();
+  }
+
+  async function enrollInGroup(groupId, pace) {
+    var api = groupsApi();
+    var user = session();
+    if (!user) {
+      setFeedback("Sign in with Google to enroll.");
+      if (platform() && platform().requestSignIn) await platform().requestSignIn();
+      throw new Error("sign-in required");
+    }
+    if (user.emailVerified !== true) {
+      setFeedback("Verify your Google email before enrolling.");
+      throw new Error("verified email required");
+    }
+    var targetId = groupId || state.activeGroupId || readActiveGroupId();
     if (previewMode()) {
-      setFeedback("Preview mode cannot join a live group.");
-      return;
+      var previewGroup = (state.groups || []).concat(state.myGroups || []).filter(function (item) { return item.id === targetId; })[0]
+        || api.flagshipPreview(profile().nickname || "Host");
+      if (!isMemberOf(previewGroup.id)) {
+        var next = api.nextMemberCount(previewGroup.memberCount, 1, api.groupCap(previewGroup));
+        if (!next.ok) throw new Error("full");
+        previewGroup.memberCount = next.memberCount;
+        previewGroup.status = next.status;
+        state.myGroups = (state.myGroups || []).concat([previewGroup]);
+      }
+      state.memberships[previewGroup.id] = api.membershipPayload(previewGroup, previewGroup.hostUid === user.uid ? "host" : "member", pace || defaultPaceFor(previewGroup));
+      setFeedback("You're enrolled.");
+      render();
+      return { groupId: previewGroup.id, pace: pace || defaultPaceFor(previewGroup) };
     }
     var fb = firebase();
-    var memberRef = fb.firestoreMod.doc(fb.db, "groups", group.id, "members", user.uid);
-    var existing = await fb.firestoreMod.getDoc(memberRef).catch(function () { return null; });
-    if (existing && existing.exists && existing.exists()) {
-      setFeedback("You are already in this group.");
-      openGroup(group.id);
-      return;
+    var groupRef = fb.firestoreMod.doc(fb.db, "groups", targetId);
+    var memberRef = fb.firestoreMod.doc(fb.db, "groups", targetId, "members", user.uid);
+    var membershipRef = fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", targetId);
+    var liveGroup = null;
+    try {
+      var liveSnap = await fb.firestoreMod.getDoc(groupRef);
+      if (liveSnap.exists()) liveGroup = groupFromSnap(liveSnap);
+    } catch (err) {}
+    var existingMember = await fb.firestoreMod.getDoc(memberRef).catch(function () { return null; });
+    if (existingMember && existingMember.exists && existingMember.exists()) {
+      await fb.firestoreMod.setDoc(membershipRef, membershipWrite(state.activeGroup || { id: targetId, certId: (state.activeGroup && state.activeGroup.certId) || "genai-leader" }, "member", pace, fb));
+      await refresh();
+      return { groupId: targetId, pace: pace };
     }
-    var groupRef = fb.firestoreMod.doc(fb.db, "groups", group.id);
-    var joinCode = code || group.inviteCode;
     var memberPayload = {
       uid: user.uid,
       nickname: profile().nickname || "Study",
       avatar: profile().avatarId || "owl",
       accentColor: profile().accentColor || "teal",
       role: "member",
-      joinCode: joinCode,
+      joinCode: state.pendingInviteCode || (liveGroup && liveGroup.inviteCode) || "",
       joinedAt: fb.firestoreMod.serverTimestamp()
     };
-    var membershipPayload = {
-      groupId: group.id,
-      role: "member",
-      joinedAt: fb.firestoreMod.serverTimestamp()
-    };
-    if (group.visibility === "private" || group.memberCount == null) {
-      var guessed = api.nextMemberCount(Number(group.memberCount) || 0, 1);
-      var batch = fb.firestoreMod.writeBatch(fb.db);
-      batch.set(memberRef, memberPayload);
-      batch.update(groupRef, {
-        memberCount: fb.firestoreMod.increment(1)
-      });
-      if (!guessed.ok) throw new Error("full");
-      batch.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", group.id), membershipPayload);
-      await batch.commit();
+    if (!liveGroup) {
+      var privateBatch = fb.firestoreMod.writeBatch(fb.db);
+      privateBatch.set(memberRef, memberPayload);
+      privateBatch.update(groupRef, { memberCount: fb.firestoreMod.increment(1) });
+      privateBatch.set(membershipRef, membershipWrite({ id: targetId, certId: "genai-leader" }, "member", pace || "2-week", fb));
+      await privateBatch.commit();
     } else {
       await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
         var live = await tx.get(groupRef);
         if (!live.exists()) throw new Error("missing");
-        var next = api.nextMemberCount(live.data().memberCount, 1);
+        var data = live.data() || {};
+        data.id = targetId;
+        var joinCheck = api.canJoinGroup(data);
+        if (!joinCheck.ok) throw new Error(joinCheck.reason || "full");
+        var next = api.nextMemberCount(data.memberCount, 1, api.groupCap(data));
         if (!next.ok) throw new Error("full");
+        var chosenPace = pace || defaultPaceFor(data);
+        var allowed = catalog() && catalog().pacesForCert(data.certId) || [];
+        if (allowed.length && !allowed.filter(function (item) { return item.id === chosenPace; }).length) {
+          chosenPace = catalog().defaultPace(data.certId);
+        }
+        memberPayload.joinCode = state.pendingInviteCode || data.inviteCode;
         tx.set(memberRef, memberPayload);
         tx.update(groupRef, { memberCount: next.memberCount, status: next.status });
-        tx.set(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", group.id), membershipPayload);
+        tx.set(membershipRef, membershipWrite(data, "member", chosenPace, fb));
       });
     }
-    setFeedback("You joined the study group.");
+    setFeedback("You're enrolled in this study group.");
     await refresh();
-    openGroup(group.id);
+    return { groupId: targetId, pace: pace };
+  }
+
+  function requestLeave(groupId) {
+    state.confirmLeave = groupId || (state.activeGroup && state.activeGroup.id) || state.activeGroupId;
+    renderLeaveSheet();
+  }
+
+  function closeLeaveSheet() {
+    state.confirmLeave = null;
+    renderLeaveSheet();
+  }
+
+  function renderLeaveSheet() {
+    var sheet = document.getElementById("leave-sheet");
+    if (!sheet) return;
+    sheet.hidden = !state.confirmLeave;
+    var copy = document.getElementById("leave-sheet-copy");
+    var group = (state.myGroups || []).concat(state.groups || []).filter(function (item) { return item && item.id === state.confirmLeave; })[0] || state.activeGroup;
+    if (copy && group) {
+      copy.textContent = "Leave " + (group.name || "this group") + "? You can enroll again later if a spot is open.";
+    }
+  }
+
+  async function deleteGroup(groupId) {
+    var user = session();
+    if (!user) return;
+    if (previewMode()) {
+      state.myGroups = (state.myGroups || []).filter(function (group) { return group.id !== groupId; });
+      state.groups = (state.groups || []).filter(function (group) { return group.id !== groupId; });
+      delete state.memberships[groupId];
+      setFeedback("Group deleted.");
+      await refresh();
+      showTab("mine");
+      return;
+    }
+    var fb = firebase();
+    var membersSnap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "groups", groupId, "members"));
+    var batch = fb.firestoreMod.writeBatch(fb.db);
+    membersSnap.forEach(function (docSnap) {
+      batch.delete(docSnap.ref);
+      batch.delete(fb.firestoreMod.doc(fb.db, "users", docSnap.id, "memberships", groupId));
+    });
+    try {
+      var commitSnap = await fb.firestoreMod.getDocs(fb.firestoreMod.collection(fb.db, "groups", groupId, "commitments"));
+      commitSnap.forEach(function (docSnap) { batch.delete(docSnap.ref); });
+    } catch (err) {}
+    batch.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "private", "config"));
+    var group = state.activeGroup && state.activeGroup.id === groupId ? state.activeGroup : null;
+    if (group && group.inviteCode) batch.delete(fb.firestoreMod.doc(fb.db, "inviteCodes", group.inviteCode));
+    batch.delete(fb.firestoreMod.doc(fb.db, "groups", groupId));
+    await batch.commit();
+    try {
+      var hosted = await hostingCount(user.uid);
+      await fb.firestoreMod.setDoc(fb.firestoreMod.doc(fb.db, "users", user.uid, "private", "hosting"), {
+        activeCount: Math.max(0, hosted.activeCount - 1),
+        groupIds: hosted.groupIds.filter(function (id) { return id !== groupId; })
+      });
+    } catch (err) {}
+    setFeedback("Group deleted.");
+    await refresh();
+    showTab("mine");
   }
 
   async function leaveGroup(groupId) {
     var user = session();
-    if (!user || previewMode()) return;
-    var fb = firebase();
+    if (!user) return;
     var api = groupsApi();
+    var group = (state.myGroups || []).concat([state.activeGroup]).filter(function (item) { return item && item.id === groupId; })[0];
+    var isHost = Boolean(group && group.hostUid === user.uid);
+    if (isHost && api.memberCountOf(group) > 1) {
+      setFeedback("Hosts stay until they delete the group or are the only member.");
+      closeLeaveSheet();
+      return;
+    }
+    if (isHost) {
+      closeLeaveSheet();
+      await deleteGroup(groupId);
+      return;
+    }
+    if (previewMode()) {
+      state.myGroups = (state.myGroups || []).filter(function (item) { return item.id !== groupId; });
+      delete state.memberships[groupId];
+      if (group) {
+        var left = api.nextMemberCount(group.memberCount, -1, api.groupCap(group));
+        group.memberCount = left.memberCount;
+        group.status = left.status;
+      }
+      closeLeaveSheet();
+      setFeedback("You left the study group.");
+      render();
+      return;
+    }
+    var fb = firebase();
     var groupRef = fb.firestoreMod.doc(fb.db, "groups", groupId);
     await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
       var live = await tx.get(groupRef);
-      if (!live.exists()) throw new Error("missing");
-      var next = api.nextMemberCount(live.data().memberCount, -1);
+      if (!live.exists()) {
+        tx.delete(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId));
+        return;
+      }
+      var next = api.nextMemberCount(live.data().memberCount, -1, api.groupCap(live.data()));
       tx.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", user.uid));
       tx.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
       tx.delete(fb.firestoreMod.doc(fb.db, "users", user.uid, "memberships", groupId));
     });
+    try {
+      await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "groups", groupId, "commitments", user.uid));
+    } catch (err) {}
+    closeLeaveSheet();
     setFeedback("You left the study group.");
     await refresh();
     showTab("mine");
@@ -626,7 +879,7 @@
     await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
       var live = await tx.get(groupRef);
       if (!live.exists()) throw new Error("missing");
-      var next = api.nextMemberCount(live.data().memberCount, -1);
+      var next = api.nextMemberCount(live.data().memberCount, -1, api.groupCap(live.data()));
       tx.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", uid));
       tx.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
     });
@@ -647,6 +900,11 @@
     }
     if (!api.validVisibility(form.visibility)) {
       setFeedback("Choose public or private.");
+      return;
+    }
+    var sizeCheck = api.canSetMaxMembers(form.maxMembers, state.activeGroup && state.activeGroup.memberCount);
+    if (!sizeCheck.ok) {
+      setFeedback(sizeCheck.reason === "belowCount" ? "Size cannot go below the current enrolled count." : "Pick a group size from 2 to 20.");
       return;
     }
     var hostVideoCall = form.hostVideoCall === true;
@@ -670,7 +928,10 @@
     var fb = firebase();
     await fb.firestoreMod.updateDoc(fb.firestoreMod.doc(fb.db, "groups", groupId), {
       name: api.clampName(form.name),
+      description: api.clampDescription(form.description),
       visibility: form.visibility,
+      maxMembers: sizeCheck.maxMembers,
+      status: (state.activeGroup && state.activeGroup.status === "archived") ? "archived" : sizeCheck.status,
       hostVideoCall: hostVideoCall,
       callSchedule: hostVideoCall ? form.callSchedule : null
     });
@@ -710,7 +971,8 @@
       el("p", { className: "section-kicker", text: group.provider || "" }),
       el("h3", { text: group.name }),
       el("p", { className: "section-copy", text: certName(group.certId) }),
-      el("p", { className: "group-meta", text: api.spotsLabel(group) + " · " + api.hostLabel(group) }),
+      occupancyNode(group),
+      el("p", { className: "group-meta", text: api.hostLabel(group) }),
       el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" })
     ]);
     var actions = el("div", { className: "invite-actions" });
@@ -728,7 +990,7 @@
         "data-groups-action": "join-public",
         "data-group-id": group.id,
         "data-code": group.inviteCode || "",
-        text: "Join"
+        text: api.canJoinGroup(group).ok ? "Join" : "Full"
       }));
     }
     if (opts.admin) {
@@ -774,19 +1036,56 @@
     });
   }
 
+  function formatEnrolledAt(value) {
+    if (!value) return "Enrollment date pending";
+    if (value === "preview") return "Enrolled in preview";
+    var ms = value && typeof value.toDate === "function" ? value.toDate().getTime() : Date.parse(value);
+    if (!ms && value && value.seconds) ms = value.seconds * 1000;
+    if (!ms) return "Enrolled";
+    try {
+      return "Enrolled " + new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    } catch (err) {
+      return "Enrolled";
+    }
+  }
+
   function renderMine(rootNode) {
-    rootNode.appendChild(el("h2", { text: "My Study Groups" }));
-    rootNode.appendChild(el("p", { className: "section-copy", text: "Groups you host or have joined. Group #1 stays the Google Cloud Generative AI Leader hub." }));
+    rootNode.appendChild(el("h2", { text: "My groups" }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Your enrollments, with course, pace, enrolled date, and group size." }));
     if (!isSignedIn()) {
       rootNode.appendChild(el("p", { className: "empty-state", text: "Sign in with Google to see your study groups." }));
       return;
     }
     if (!state.myGroups.length) {
-      rootNode.appendChild(el("p", { className: "empty-state", text: "You have not joined a study group yet." }));
+      rootNode.appendChild(el("p", { className: "empty-state", text: "You have not enrolled in a study group yet. Pick a group, then tap Yes, I'm in." }));
       return;
     }
     var grid = el("div", { className: "group-grid" });
-    state.myGroups.forEach(function (group) { grid.appendChild(renderGroupCard(group)); });
+    state.myGroups.forEach(function (group) {
+      var membership = state.memberships[group.id] || {};
+      var card = renderGroupCard(group);
+      card.appendChild(el("p", { className: "group-meta", text: certName(group.certId) + " · " + (membership.pace || "pace pending") }));
+      card.appendChild(el("p", { className: "group-meta", text: formatEnrolledAt(membership.enrolledAt || membership.joinedAt) }));
+      var host = session() && group.hostUid === session().uid;
+      if (host && groupsApi().memberCountOf(group) > 1) {
+        card.appendChild(el("button", {
+          type: "button",
+          className: "btn btn-danger",
+          "data-groups-action": "delete-group",
+          "data-group-id": group.id,
+          text: "Delete group"
+        }));
+      } else {
+        card.appendChild(el("button", {
+          type: "button",
+          className: "btn btn-ghost",
+          "data-groups-action": "leave-group",
+          "data-group-id": group.id,
+          text: host ? "Leave and delete group" : "Leave group"
+        }));
+      }
+      grid.appendChild(card);
+    });
     rootNode.appendChild(grid);
   }
 
@@ -862,13 +1161,16 @@
   function renderCreate(rootNode) {
     var cat = catalog();
     rootNode.appendChild(el("h2", { text: "Create a Study Group" }));
-    rootNode.appendChild(el("p", { className: "section-copy", text: "Pick a preset certification. Custom certifications are not available. Groups are capped at 20 members." }));
+    rootNode.appendChild(el("p", { className: "section-copy", text: "Pick a preset certification and a group size from 2 to 20. Custom certifications are not available." }));
     if (!isSignedIn()) {
       rootNode.appendChild(el("p", { className: "empty-state", text: "Sign in with a verified Google account to create a group." }));
     }
     var form = el("form", { id: "groups-create-form", className: "group-form" });
     form.appendChild(el("label", { for: "groups-create-name", text: "Group name" }));
     form.appendChild(el("input", { className: "search-field", id: "groups-create-name", maxlength: "80", required: true }));
+    form.appendChild(el("label", { for: "groups-create-description", text: "Description" }));
+    form.appendChild(el("input", { className: "search-field", id: "groups-create-description", maxlength: "280" }));
+    form.appendChild(sizePicker(state.createSize || 20, 2));
     form.appendChild(el("label", { for: "groups-create-cert", text: "Certification" }));
     var cert = el("select", { className: "search-field chat-select", id: "groups-create-cert", required: true });
     (cat.PROVIDERS || []).forEach(function (provider) {
@@ -960,7 +1262,8 @@
     view.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "back-home", text: "Back to Groups" }));
     view.appendChild(el("p", { className: "eyebrow", text: group.provider || "" }));
     view.appendChild(el("h1", { text: group.name }));
-    view.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · " + api.spotsLabel(group) }));
+    view.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) }));
+    view.appendChild(occupancyNode(group));
     if (group.id === api.FLAGSHIP_GROUP_ID) {
       view.appendChild(el("button", {
         type: "button",
@@ -1051,6 +1354,14 @@
       var nameInput = el("input", { className: "search-field", id: "groups-host-name", maxlength: "80" });
       nameInput.value = group.name || "";
       form.appendChild(nameInput);
+      form.appendChild(el("label", { for: "groups-host-description", text: "Description" }));
+      var descInput = el("input", { className: "search-field", id: "groups-host-description", maxlength: "280" });
+      descInput.value = group.description || "";
+      form.appendChild(descInput);
+      form.appendChild(el("label", { for: "groups-host-size", text: "Group size" }));
+      var sizeInput = el("input", { className: "search-field", id: "groups-host-size", type: "number", min: String(Math.max(2, api.memberCountOf(group))), max: "20" });
+      sizeInput.value = String(api.groupCap(group));
+      form.appendChild(sizeInput);
       form.appendChild(el("label", { for: "groups-host-visibility", text: "Visibility" }));
       var vis = el("select", { className: "search-field chat-select", id: "groups-host-visibility" }, [
         el("option", { value: "public", text: "Public / Searchable" }),
@@ -1089,11 +1400,11 @@
       host.appendChild(el("div", { className: "invite-actions" }, [
         el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }),
         el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "rotate-invite", "data-group-id": group.id, text: "Rotate invite code" }),
-        el("button", { type: "button", className: "btn btn-danger", "data-groups-action": "archive-group", "data-group-id": group.id, text: "Archive group" })
+        el("button", { type: "button", className: "btn btn-danger", "data-groups-action": "delete-group", "data-group-id": group.id, text: "Delete group" })
       ]));
       view.appendChild(host);
-    } else if (user && group.id !== api.FLAGSHIP_GROUP_ID) {
-      view.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "leave-group", text: "Leave group" }));
+    } else if (user && isMemberOf(group.id)) {
+      view.appendChild(el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "leave-group", "data-group-id": group.id, text: "Leave group" }));
     }
     view.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
     var hostCall = document.getElementById("groups-host-call");
@@ -1111,6 +1422,14 @@
     var nameInput = el("input", { className: "search-field", id: prefix + "-host-name", maxlength: "80" });
     nameInput.value = group.name || "";
     form.appendChild(nameInput);
+    form.appendChild(el("label", { for: prefix + "-host-description", text: "Description" }));
+    var descInput = el("input", { className: "search-field", id: prefix + "-host-description", maxlength: "280" });
+    descInput.value = group.description || "";
+    form.appendChild(descInput);
+    form.appendChild(el("label", { for: prefix + "-host-size", text: "Group size" }));
+    var sizeInput = el("input", { className: "search-field", id: prefix + "-host-size", type: "number", min: "2", max: "20" });
+    sizeInput.value = String(groupsApi().groupCap(group));
+    form.appendChild(sizeInput);
     form.appendChild(el("label", { for: prefix + "-host-visibility", text: "Visibility" }));
     var vis = el("select", { className: "search-field chat-select", id: prefix + "-host-visibility" }, [
       el("option", { value: "public", text: "Public / Searchable" }),
@@ -1149,7 +1468,7 @@
     host.appendChild(el("div", { className: "invite-actions" }, [
       el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "copy-invite", text: "Copy invite link" }),
       el("button", { type: "button", className: "btn btn-ghost", "data-groups-action": "rotate-invite", "data-group-id": group.id, text: "Rotate invite code" }),
-      el("button", { type: "button", className: "btn btn-danger", "data-groups-action": "archive-group", "data-group-id": group.id, text: "Archive group" })
+      el("button", { type: "button", className: "btn btn-danger", "data-groups-action": "delete-group", "data-group-id": group.id, text: "Delete group" })
     ]));
     rootNode.appendChild(host);
     var hostCall = document.getElementById(prefix + "-host-call");
@@ -1172,12 +1491,13 @@
     var member = Boolean(group && isMemberOf(group.id));
     view.appendChild(el("p", { className: "eyebrow", text: "Group Management" }));
     view.appendChild(el("h1", { id: "group-manage-title", text: group ? group.name : "Study group" }));
+    if (group) view.appendChild(occupancyNode(group));
     if (!group) {
       view.appendChild(el("p", { className: "empty-state", text: "Open a study group to manage it." }));
       view.appendChild(el("button", { type: "button", className: "btn btn-primary", "data-groups-action": "browse-or-create", text: "Browse or Create Group" }));
       return;
     }
-    view.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · " + api.spotsLabel(group) }));
+    view.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) }));
     var status = !user
       ? "You are browsing without an account."
       : (isHost ? "You host this group." : (member ? "You are a member of this group." : (isAdmin() ? "You are viewing this group as Super Admin." : "You are not a member of this group.")));
@@ -1279,9 +1599,7 @@
   }
 
   function memberLabel(group) {
-    var api = groupsApi();
-    var count = Math.min(api.MAX_MEMBERS, Math.max(0, Number(group && group.memberCount) || 0));
-    return count + " / " + api.MAX_MEMBERS + " members";
+    return groupsApi().enrolledLabel(group);
   }
 
   function renderHomeExploreCard(group) {
@@ -1293,7 +1611,7 @@
       el("p", { className: "section-copy", text: certName(group.certId) }),
       el("p", { className: "group-meta", text: paceSummary(group) }),
       el("p", { className: "group-meta", text: "Starts " + formatStartDate(group.startDate) }),
-      el("p", { className: "group-meta", text: memberLabel(group) }),
+      occupancyNode(group),
       el("p", { className: "group-meta", text: group.hostVideoCall ? "Biweekly Sunday calls" : "Async-only" })
     ]);
     var actions = el("div", { className: "invite-actions" });
@@ -1345,7 +1663,7 @@
   }
 
   function hubHasAccess() {
-    return isSignedIn() && (state.myGroups || []).length > 0;
+    return isSignedIn();
   }
 
   function isFlagshipGroup(group) {
@@ -1362,7 +1680,8 @@
     var cat = catalog();
     rootNode.appendChild(el("p", { className: "eyebrow", text: group.provider || "Study group" }));
     rootNode.appendChild(el("h1", { text: group.name }));
-    rootNode.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · " + memberLabel(group) + " · Starts " + formatStartDate(group.startDate) }));
+    rootNode.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · Starts " + formatStartDate(group.startDate) }));
+    rootNode.appendChild(occupancyNode(group));
     var paces = cat.pacesForCert(group.certId);
     if (!state.selectedPace) state.selectedPace = cat.defaultPace(group.certId);
     var paceRow = el("div", { className: "pace-choices", role: "group", "aria-label": "Study pace" });
@@ -1460,13 +1779,13 @@
       var copy = document.getElementById("hub-empty-copy");
       if (copy) {
         copy.textContent = isSignedIn()
-          ? "Join a study group to open Hub. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress."
-          : "Sign in and join a study group to open Hub. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress.";
+          ? "Pick a study group, then tap Yes, I'm in to enroll. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress."
+          : "Sign in, pick a study group, and tap Yes, I'm in to enroll. Explore open groups on Home, then come back here for your weekly plan, Study tools, and group progress.";
       }
       return;
     }
     var group = currentSwitcherGroup();
-    if (name) name.textContent = groupsApi().switcherLabel(group);
+    if (name) name.textContent = groupsApi().switcherLabel(group) + (group ? " · " + groupsApi().enrolledLabel(group) : "");
     if (hero && group) {
       hero.textContent = group.id === groupsApi().FLAGSHIP_GROUP_ID
         ? "Currently studying for: Google Cloud Generative AI Leader"
@@ -1518,6 +1837,22 @@
     renderHubSpace();
     renderDetail();
     renderManage();
+    renderLeaveSheet();
+    renderAdminNav();
+    renderCommitLeave();
+  }
+
+  function renderAdminNav() {
+    document.querySelectorAll("[data-admin-nav]").forEach(function (node) {
+      node.hidden = !isAdmin();
+    });
+  }
+
+  function renderCommitLeave() {
+    var enrolled = isMemberOf(state.activeGroupId);
+    document.querySelectorAll("[data-commit-leave]").forEach(function (node) {
+      node.hidden = !enrolled;
+    });
   }
 
   async function refresh() {
@@ -1615,7 +1950,9 @@
         time: (document.getElementById("groups-create-time") || {}).value,
         timezone: (document.getElementById("groups-create-tz") || {}).value
       } : null,
-      videoCallUrl: (document.getElementById("groups-create-url") || {}).value
+      videoCallUrl: (document.getElementById("groups-create-url") || {}).value,
+      description: (document.getElementById("groups-create-description") || {}).value,
+      maxMembers: Number((document.getElementById("groups-create-size") || {}).value || state.createSize || 20)
     };
   }
 
@@ -1631,7 +1968,9 @@
         time: (document.getElementById("groups-host-time") || {}).value,
         timezone: (document.getElementById("groups-host-tz") || {}).value || (state.activeGroup && state.activeGroup.callSchedule && state.activeGroup.callSchedule.timezone) || localZone()
       } : null,
-      videoCallUrl: (document.getElementById("groups-host-url") || {}).value
+      videoCallUrl: (document.getElementById("groups-host-url") || {}).value,
+      description: (document.getElementById("groups-host-description") || {}).value,
+      maxMembers: Number((document.getElementById("groups-host-size") || {}).value || 20)
     };
   }
 
@@ -1647,7 +1986,9 @@
         time: (document.getElementById("manage-host-time") || {}).value,
         timezone: (document.getElementById("manage-host-tz") || {}).value || localZone()
       } : null,
-      videoCallUrl: (document.getElementById("manage-host-url") || {}).value
+      videoCallUrl: (document.getElementById("manage-host-url") || {}).value,
+      description: (document.getElementById("manage-host-description") || {}).value,
+      maxMembers: Number((document.getElementById("manage-host-size") || {}).value || 20)
     };
   }
 
@@ -1741,7 +2082,20 @@
     if (action === "rotate-invite") rotateInvite(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
     if (action === "archive-group") archiveGroup(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
     if (action === "remove-member") removeMember(state.activeGroup && state.activeGroup.id, target.getAttribute("data-uid"));
-    if (action === "leave-group") leaveGroup(state.activeGroup && state.activeGroup.id);
+    if (action === "leave-group") requestLeave(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
+    if (action === "confirm-leave") leaveGroup(state.confirmLeave);
+    if (action === "cancel-leave") closeLeaveSheet();
+    if (action === "delete-group") deleteGroup(target.getAttribute("data-group-id") || (state.activeGroup && state.activeGroup.id));
+    if (action === "pick-size") {
+      state.createSize = groupsApi().clampMaxMembers(target.getAttribute("data-size"));
+      var sizeField = document.getElementById("groups-create-size");
+      if (sizeField) sizeField.value = String(state.createSize);
+      document.querySelectorAll(".size-chip").forEach(function (chip) {
+        var selected = chip.getAttribute("data-size") === String(state.createSize);
+        chip.classList.toggle("is-selected", selected);
+        chip.setAttribute("aria-pressed", selected ? "true" : "false");
+      });
+    }
     if (action === "copy-invite") {
       var group = state.activeGroup;
       if (!group) return;
@@ -1846,6 +2200,10 @@
     openActiveHub: openActiveHub,
     showManagement: showManagement,
     selectGroup: selectGroup,
+    enrollInGroup: enrollInGroup,
+    requestLeave: requestLeave,
+    isMemberOf: isMemberOf,
+    activeGroupId: function () { return state.activeGroupId; },
     state: state
   };
 })(window);

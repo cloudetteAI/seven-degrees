@@ -2,6 +2,19 @@
 
 Security comes first, then efficiency, then keeping stored data at a low classification.
 
+## Super Admin grants
+
+`isSuperAdmin()` is true only when `moderators/{uid}` exists and `role == 'superAdmin'`. A legacy grant with `moderator: true` is still accepted so the current owner keeps access. Clients can read only their own grant document and can never list or write `moderators/`.
+
+There is one Super Admin today: the owner, already created in the Firebase console. Adding a second Super Admin is a manual console step:
+
+1. Open Firestore in the Firebase console for `ai-study-group-hub-17fe5`.
+2. Create `moderators/{uid}` for the new account.
+3. Set `role` to `superAdmin`.
+4. Do not put this write path in the web client.
+
+The Admin console at `admin.html` is hidden from navigation unless the client sees that grant. Rules still deny admin reads and deletes for everyone else.
+
 ## Pull request review
 
 Every change lands through a pull request against `main`. The owner is the sole reviewer. A PR should use the checklist in `.github/pull_request_template.md` and stay unmerged until CI is green.

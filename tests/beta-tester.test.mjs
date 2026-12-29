@@ -64,7 +64,7 @@ describe("Beta tester opt-in", () => {
     assert.match(rules, /request\.resource\.data\.betaTesterSince is timestamp/);
     assert.match(rules, /request\.resource\.data\.betaTesterOptOutAt is timestamp/);
     assert.match(rules, /request\.resource\.data\[field\] == request\.time/);
-    assert.match(rules, /allow read, write: if request\.auth != null && request\.auth\.uid == userId/);
+    assert.match(rules, /allow create, update: if request\.auth != null && request\.auth\.uid == userId && isValidUser\(\);/);
     assert.doesNotMatch(rules, /match \/users\/\{userId\} \{\s*allow read: if true/);
     assert.match(rules, /!\('email' in request\.resource\.data\)/);
 
