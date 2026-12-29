@@ -1875,14 +1875,7 @@
     renderDetail();
     renderManage();
     renderLeaveSheet();
-    renderAdminNav();
     renderCommitLeave();
-  }
-
-  function renderAdminNav() {
-    document.querySelectorAll("[data-admin-nav]").forEach(function (node) {
-      node.hidden = !isAdmin();
-    });
   }
 
   function renderCommitLeave() {

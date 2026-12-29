@@ -1778,6 +1778,29 @@
     else openUserMenu();
   }
 
+  function adminConsoleIcon() {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    var path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M12 3l7.5 3v5.2c0 4.7-3.1 8.1-7.5 9.8-4.4-1.7-7.5-5.1-7.5-9.8V6L12 3z");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function adminConsoleMenuItem() {
+    return el("a", {
+      className: "user-menu-item",
+      role: "menuitem",
+      href: "admin.html"
+    }, [
+      el("span", { className: "user-menu-admin-icon", "aria-hidden": "true" }, [adminConsoleIcon()]),
+      el("span", { text: "Admin console" })
+    ]);
+  }
+
   function betaTesterSwitchNode() {
     var on = state.betaTester === true;
     return el("div", {
@@ -1832,6 +1855,7 @@
       })
     ];
     if (state.session) menuItems.push(betaTesterSwitchNode());
+    if (state.isModerator === true) menuItems.push(adminConsoleMenuItem());
     menuItems.push(el("button", {
       type: "button",
       className: "user-menu-item",

@@ -13,7 +13,7 @@ There is one Super Admin today: the owner, already created in the Firebase conso
 3. Set `role` to `superAdmin`.
 4. Do not put this write path in the web client.
 
-The Admin console at `admin.html` is hidden from navigation unless the client sees that grant. Rules still deny admin reads and deletes for everyone else.
+The Admin console at `admin.html` appears in the signed-in profile menu only when the client sees that grant. Rules still deny admin reads and deletes for everyone else.
 
 ## Pull request review
 
