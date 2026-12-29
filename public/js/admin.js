@@ -121,7 +121,7 @@
     if (demoMode()) {
       state.isAdmin = /(?:\?|&)admin=1(?:&|$)/.test(String(root.location.search || ""));
       state.groups = [
-        root.StudyGroups.flagshipPreview("Bee"),
+        Object.assign(root.StudyGroups.flagshipPreview("Bee"), { createdAt: "2026-12-24" }),
         {
           id: "demo-circle",
           name: "Cloud Architect Circle",
@@ -131,6 +131,16 @@
           maxMembers: 8,
           status: "open",
           createdAt: "2026-12-24"
+        },
+        {
+          id: "demo-full",
+          name: "Azure Security Sprint",
+          hostDisplayName: "Nia",
+          visibility: "public",
+          memberCount: 4,
+          maxMembers: 4,
+          status: "full",
+          createdAt: "2026-12-20"
         }
       ];
       state.testers = [

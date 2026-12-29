@@ -13,6 +13,7 @@
     selectedPace: "",
     memberships: {},
     confirmLeave: null,
+    previewSeeded: false,
     createSize: 20,
     pendingInviteCode: "",
     switcherOpen: false,
@@ -245,9 +246,12 @@
       createdAt: "preview",
       description: "A small exam sprint."
     };
-    state.groups = [flagship, circle, full];
-    state.myGroups = isSignedIn() ? [flagship, circle] : [];
-    state.allGroups = isAdmin() ? [flagship, circle, full] : [];
+    if (!state.previewSeeded) {
+      state.groups = [flagship, circle, full];
+      state.myGroups = isSignedIn() ? [flagship, circle] : [];
+      state.previewSeeded = true;
+    }
+    state.allGroups = isAdmin() ? (state.groups || []).slice() : [];
     state.memberships = {};
     (state.myGroups || []).forEach(function (group) {
       state.memberships[group.id] = {
@@ -256,7 +260,7 @@
         pace: group.certId === "genai-leader" ? "2-week" : "4-week",
         role: group.hostUid === "super-admin" || group.id === groupsApi().FLAGSHIP_GROUP_ID ? "member" : "member",
         status: "active",
-        enrolledAt: "preview",
+        enrolledAt: "2026-12-24T00:00:00Z",
         schemaVersion: 2
       };
     });
@@ -580,8 +584,12 @@
     var api = groupsApi();
     if (!api.validInviteCode(code) && code !== "FLAGSHIP01") return null;
     if (previewMode()) {
-      var preview = api.flagshipPreview("Host");
-      if ((!groupId || groupId === preview.id) && (code === preview.inviteCode || api.validInviteCode(code))) return preview;
+      var preview = (state.groups || []).concat(state.myGroups || []).filter(function (group) {
+        return (!groupId || group.id === groupId) && (!code || group.inviteCode === code || api.validInviteCode(code));
+      })[0];
+      if (preview) return preview;
+      var flagship = api.flagshipPreview("Host");
+      if ((!groupId || groupId === flagship.id) && (code === flagship.inviteCode || api.validInviteCode(code))) return flagship;
       return null;
     }
     var fb = firebase();
@@ -628,6 +636,7 @@
     if (platform() && platform().showHub) platform().showHub("overview");
     await loadGroupDetail(group.id);
     render();
+    if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") root.StudyPace.syncCommit();
   }
 
   async function enrollInGroup(groupId, pace) {
@@ -656,6 +665,7 @@
       state.memberships[previewGroup.id] = api.membershipPayload(previewGroup, previewGroup.hostUid === user.uid ? "host" : "member", pace || defaultPaceFor(previewGroup));
       setFeedback("You're enrolled.");
       render();
+      if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") root.StudyPace.syncCommit();
       return { groupId: previewGroup.id, pace: pace || defaultPaceFor(previewGroup) };
     }
     var fb = firebase();
@@ -801,6 +811,7 @@
       }
       closeLeaveSheet();
       setFeedback("You left the study group.");
+      if (root.StudyPace && typeof root.StudyPace.resetCommit === "function") root.StudyPace.resetCommit();
       render();
       return;
     }
@@ -822,6 +833,7 @@
     } catch (err) {}
     closeLeaveSheet();
     setFeedback("You left the study group.");
+    if (root.StudyPace && typeof root.StudyPace.resetCommit === "function") root.StudyPace.resetCommit();
     await refresh();
     showTab("mine");
   }
@@ -983,7 +995,7 @@
       "data-group-id": group.id,
       text: group.id === api.FLAGSHIP_GROUP_ID ? "Open Group #1" : "Open group"
     }));
-    if (opts.join) {
+    if (opts.join && !isMemberOf(group.id)) {
       actions.appendChild(el("button", {
         type: "button",
         className: "btn btn-ghost",

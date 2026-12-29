@@ -97,7 +97,7 @@
       "",
       "Schedule"
     ];
-    (pace.weeks || []).forEach(function (week) {
+    (Array.isArray(pace.weeks) ? pace.weeks : []).forEach(function (week) {
       lines.push(week.label + ": " + week.title);
       lines.push("  " + (week.summary || week.skillsLabel || ""));
     });
@@ -308,7 +308,8 @@
         }
         var mail = card.querySelector("[data-commit-mailto]");
         var sessionEmail = root.StudyPlatform && typeof root.StudyPlatform.sessionEmail === "function" ? root.StudyPlatform.sessionEmail() : "";
-        if (mail) mail.setAttribute("href", mailtoHref(sessionEmail || "", pace, state.quote));
+        var mailPace = (pace && pace.weeks) ? pace : (currentPace() || pace);
+        if (mail) mail.setAttribute("href", mailtoHref(sessionEmail || "", mailPace, state.quote));
         var leave = card.querySelector("[data-commit-leave]");
         if (leave) leave.hidden = !enrolled;
       }
@@ -436,7 +437,7 @@
     var pace = currentPace();
     document.querySelectorAll("[data-plan-grid]").forEach(function (grid) {
       while (grid.firstChild) grid.removeChild(grid.firstChild);
-      (pace.weeks || []).forEach(function (week) {
+      (Array.isArray(pace.weeks) ? pace.weeks : []).forEach(function (week) {
         var items = [];
         if (week.id === "week-1") items.push("Study Group Practice Pre-Test · 20m");
         items.push(week.skillsLabel);

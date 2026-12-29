@@ -3481,17 +3481,24 @@ body.is-hub .hub-nav {
   background: linear-gradient(90deg, #e0a825, #c98412);
 }
 
-.full-chip,
-.size-chip.is-selected,
-.size-chip[aria-pressed="true"] {
+.full-chip {
   display: inline-flex;
   align-items: center;
-  min-height: var(--tap);
-  padding: 4px 10px;
+  justify-content: center;
+  width: fit-content;
+  min-height: 28px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: #c98412;
   color: #fff8e8;
   font-weight: 700;
+}
+
+.size-chip.is-selected,
+.size-chip[aria-pressed="true"] {
+  background: #c98412;
+  color: #fff8e8;
+  border-color: #c98412;
 }
 
 .size-chip-row {
