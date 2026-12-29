@@ -12,7 +12,10 @@ final class AppModel: ObservableObject {
     @Published var isBusy = false
     @Published var usesPreviewMode: Bool
     @Published var browseFilter = GroupBrowseFilter()
+    @Published var showPaywall = false
+    @Published var previewPaidMembership = false
 
+    let entitlements = EntitlementService()
     private(set) var repository: any StudyHubRepository
 
     init() {
@@ -28,9 +31,15 @@ final class AppModel: ObservableObject {
 
     var isSignedIn: Bool { user != nil }
     var isSuperAdmin: Bool { user?.isSuperAdmin == true }
+    var isPaidMember: Bool { entitlements.isPaidMember || previewPaidMembership }
+
+    var activeGroupCount: Int {
+        myGroups.filter { MembershipPolicy.countsTowardActiveLimit($0) }.count
+    }
 
     func refreshSession() async {
         user = await repository.currentUser()
+        await entitlements.start()
         if user != nil {
             await reload()
         }
@@ -39,9 +48,27 @@ final class AppModel: ObservableObject {
     func enterPreview(asSuperAdmin: Bool) async {
         usesPreviewMode = true
         repository = MockStudyHubRepository(user: nil, seeded: true)
+        entitlements.previewOverride = previewPaidMembership
         await run {
             self.user = try await self.repository.signInDemo(asSuperAdmin: asSuperAdmin)
+            await self.setPreviewMembership(self.previewPaidMembership)
             await self.reload()
+        }
+    }
+
+    func setPreviewMembership(_ active: Bool) async {
+        previewPaidMembership = active
+        entitlements.previewOverride = usesPreviewMode ? active : nil
+        if let mock = repository as? MockStudyHubRepository {
+            await mock.setPaidMembership(active)
+        }
+        await entitlements.refresh()
+    }
+
+    func refreshMembership() async {
+        await entitlements.refresh()
+        if let mock = repository as? MockStudyHubRepository {
+            await mock.setPaidMembership(isPaidMember)
         }
     }
 
@@ -81,27 +108,56 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func canJoinOrCreateAnotherGroup() -> Bool {
+        MembershipPolicy.canJoinOrCreate(
+            activeGroupCount: activeGroupCount,
+            isMember: isPaidMember,
+            isSuperAdmin: isSuperAdmin
+        )
+    }
+
     func join(inviteCode: String) async -> StudyGroup? {
+        guard canJoinOrCreateAnotherGroup() else {
+            showPaywall = true
+            return nil
+        }
         var joined: StudyGroup?
         await run {
             joined = try await self.repository.joinGroup(inviteCode: inviteCode)
             await self.reload()
         }
+        if errorMessage == StudyHubError.membershipRequired.localizedDescription {
+            showPaywall = true
+        }
         return joined
     }
 
     func joinPublic(_ group: StudyGroup) async {
+        guard canJoinOrCreateAnotherGroup() else {
+            showPaywall = true
+            return
+        }
         await run {
             _ = try await self.repository.joinPublicGroup(id: group.id)
             await self.reload()
         }
+        if errorMessage == StudyHubError.membershipRequired.localizedDescription {
+            showPaywall = true
+        }
     }
 
     func createGroup(_ draft: CreateGroupDraft) async -> StudyGroup? {
+        guard canJoinOrCreateAnotherGroup() else {
+            showPaywall = true
+            return nil
+        }
         var created: StudyGroup?
         await run {
             created = try await self.repository.createGroup(draft)
             await self.reload()
+        }
+        if errorMessage == StudyHubError.membershipRequired.localizedDescription {
+            showPaywall = true
         }
         return created
     }

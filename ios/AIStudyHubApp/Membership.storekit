@@ -1,0 +1,76 @@
+{
+  "identifier" : "7D9106A1",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "7D9106G1",
+      "localizations" : [
+
+      ],
+      "name" : "7 Degrees Membership",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "9106MONTH",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "PLACEHOLDER price for Simulator testing only. Not a live App Store price.",
+              "displayName" : "Monthly Membership",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.aistudyhub.membership.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Monthly Membership",
+          "subscriptionGroupID" : "7D9106G1",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "displayPrice" : "39.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "9106YEAR",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "PLACEHOLDER price for Simulator testing only. Not a live App Store price.",
+              "displayName" : "Annual Membership",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.aistudyhub.membership.annual",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Annual Membership",
+          "subscriptionGroupID" : "7D9106G1",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

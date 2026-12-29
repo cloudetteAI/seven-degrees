@@ -6,6 +6,7 @@ struct AuthView: View {
     @EnvironmentObject private var model: AppModel
     @State private var nonce = AuthService.randomNonce()
     @State private var previewAsAdmin = false
+    @State private var previewAsMember = false
 
     var body: some View {
         ZStack {
@@ -53,8 +54,12 @@ struct AuthView: View {
                                     .font(.subheadline)
                                     .foregroundStyle(HubTheme.slate)
                                 Toggle("Preview as Super Admin", isOn: $previewAsAdmin)
+                                Toggle("Preview as member", isOn: $previewAsMember)
                                 Button("Continue in preview") {
-                                    Task { await model.enterPreview(asSuperAdmin: previewAsAdmin) }
+                                    Task {
+                                        model.previewPaidMembership = previewAsMember
+                                        await model.enterPreview(asSuperAdmin: previewAsAdmin)
+                                    }
                                 }
                                 .buttonStyle(GoldButtonStyle())
                             }

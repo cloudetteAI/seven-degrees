@@ -40,6 +40,11 @@ Account deletion is not implemented on the web app yet. The iOS client can delet
 | users/{uid}/memberships/{groupId} | joinedAt | yes | Low | owner only | owner | join time | until the membership is deleted | no, until Phase 2 delete-account |
 | users/{uid}/private/hosting | activeCount | yes | Low | owner only | owner; Super Admin may write a lower count when archiving | hosted group count | until the hosting doc is deleted | no, until Phase 2 delete-account |
 | users/{uid}/private/hosting | groupIds | yes | Low | owner only | owner; Super Admin may rewrite when archiving | hosted group ids | until the hosting doc is deleted | no, until Phase 2 delete-account |
+| users/{uid}/private/activity | activeCount | yes | Low | owner only | owner | count of active (non-archived) groups | until the activity doc is deleted | no, until Phase 2 delete-account |
+| users/{uid}/private/activity | groupIds | yes | Low | owner only | owner | active group ids used for the free-group limit | until the activity doc is deleted | no, until Phase 2 delete-account |
+| users/{uid}/private/membership | active | no | Low | owner only | Cloud Functions only; clients cannot write | paid membership entitlement | until membership lapses or the doc is deleted | no, until Phase 2 delete-account |
+| users/{uid}/private/membership | productId | no | Low | owner only | Cloud Functions only; clients cannot write | App Store product id | until membership lapses or the doc is deleted | no, until Phase 2 delete-account |
+| users/{uid}/private/membership | updatedAt | no | Low | owner only | Cloud Functions only; clients cannot write | last entitlement write | until membership lapses or the doc is deleted | no, until Phase 2 delete-account |
 | moderators/{uid} | moderator | no | Low | that signed-in uid only | no client writes | Super Admin grant document | until an admin deletes the grant | no |
 | groups/{groupId} | name | no | Low | public groups: anyone; private groups: members, host, Super Admin | host or Super Admin | group title | until the group is deleted | no |
 | groups/{groupId} | certId | no | Low | same as group read | create only | preset certification | until the group is deleted | no |

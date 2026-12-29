@@ -89,3 +89,32 @@ GitHub Actions workflow: `.github/workflows/ios-core-tests.yml` (`swift:6.0`).
 - `AIStudyHubApp` — SwiftUI screens: auth, my groups, browse, create, group detail, Super Admin list, settings.
 
 Public browse uses summary fields only. Meeting URLs live in `groups/{groupId}/private/config` and are shown only to members, hosts, and Super Admins.
+
+## Membership and In-App Purchase
+
+The first active study group is free. Joining or creating another active group requires a **7 Degrees Membership**. Super Admin is exempt. If membership lapses, existing groups stay available; new joins and creates stay blocked.
+
+Product IDs (config constants, not prices):
+
+- `com.aistudyhub.membership.monthly`
+- `com.aistudyhub.membership.annual`
+
+The app reads the live price from StoreKit. `Membership.storekit` contains **placeholder** Simulator prices only.
+
+### App Store Connect
+
+1. Accept the Paid Apps Agreement and complete banking and tax.
+2. Create a subscription group named `7 Degrees Membership`.
+3. Create auto-renewable products `com.aistudyhub.membership.monthly` and `com.aistudyhub.membership.annual`. Set the real prices in App Store Connect; do not hardcode them in the app.
+4. Add a subscription review screenshot of the paywall.
+5. Set App Store Server Notifications v2 to the deployed `appStoreNotifications` function URL after Cloudette chooses to deploy functions.
+6. Create sandbox testers for purchase, restore, and lapse testing.
+
+### Simulator and sandbox
+
+1. `xcodegen generate`
+2. Run the **AIStudyHub** scheme. The scheme uses `Membership.storekit`.
+3. Use preview mode toggles for member vs free when Firebase is not configured.
+4. On a device, sign in with a sandbox tester and buy, restore, and cancel from Settings.
+
+Server enforcement lives in `firestore.rules` and `functions/`. Clients cannot write `users/{uid}/private/membership`. Do not deploy rules or functions until Cloudette asks.
