@@ -331,23 +331,23 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261229c",
-      "js/redirect.js?v=20261229c",
-      "js/firebase-init.js?v=20261229c",
-      "js/cyborg-avatar.js?v=20261229c",
-      "js/drawer-swipe.js?v=20261229c",
-      "js/hub-pages.js?v=20261229c",
-      "js/cert-catalog.js?v=20261229c",
-      "js/groups.js?v=20261229c",
-      "js/groups-ui.js?v=20261229c",
-      "js/next-milestone.js?v=20261229c",
-      "js/milestone-ui.js?v=20261229c",
-      "app.js?v=20261229c"
+      "styles.css?v=20261229d",
+      "js/redirect.js?v=20261229d",
+      "js/firebase-init.js?v=20261229d",
+      "js/cyborg-avatar.js?v=20261229d",
+      "js/drawer-swipe.js?v=20261229d",
+      "js/hub-pages.js?v=20261229d",
+      "js/cert-catalog.js?v=20261229d",
+      "js/groups.js?v=20261229d",
+      "js/groups-ui.js?v=20261229d",
+      "js/next-milestone.js?v=20261229d",
+      "js/milestone-ui.js?v=20261229d",
+      "app.js?v=20261229d"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261229c/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261229c/);
+    assert.match(privacy, /styles\.css\?v=20261229d/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229d/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -550,7 +550,12 @@ describe("7 Degrees Firebase frontend", () => {
     const pages = read("js/hub-pages.js");
     const app = read("app.js");
     assert.match(html, /id="landing-title">7 Degrees: AI Study Groups</);
+    assert.match(html, /class="eyebrow">Community study groups</);
     assert.match(html, /class="landing-tagline">Study AI, cloud &amp; tech certs together\.</);
+    assert.match(html, /7 Degrees is a place to join small study groups for cloud and AI certifications\./);
+    assert.match(html, /free official training/);
+    assert.doesNotMatch(html, /Free community study groups/);
+    assert.doesNotMatch(html, /7 Degrees is a free place/);
     assert.match(html, /Why 7 Degrees\?/);
     assert.match(html, /Six degrees separate us\. The seventh is the one where we learn together\./);
     assert.match(read("privacy.html"), /Six degrees separate us\. The seventh is the one where we learn together\./);
