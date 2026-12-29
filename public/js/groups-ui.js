@@ -966,16 +966,14 @@
     var fb = firebase();
     var api = groupsApi();
     var groupRef = fb.firestoreMod.doc(fb.db, "groups", groupId);
-    await fb.firestoreMod.runTransaction(fb.db, async function (tx) {
-      var live = await tx.get(groupRef);
-      if (!live.exists()) throw new Error("missing");
-      var next = api.nextMemberCount(live.data().memberCount, -1, api.groupCap(live.data()));
-      tx.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", uid));
-      tx.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
-    });
-    try {
-      await fb.firestoreMod.deleteDoc(fb.firestoreMod.doc(fb.db, "users", uid, "memberships", groupId));
-    } catch (err) {}
+    var live = await fb.firestoreMod.getDoc(groupRef);
+    if (!live.exists()) throw new Error("missing");
+    var next = api.nextMemberCount(live.data().memberCount, -1, api.groupCap(live.data()));
+    var batch = fb.firestoreMod.writeBatch(fb.db);
+    batch.delete(fb.firestoreMod.doc(fb.db, "groups", groupId, "members", uid));
+    batch.delete(fb.firestoreMod.doc(fb.db, "users", uid, "memberships", groupId));
+    batch.update(groupRef, { memberCount: next.memberCount, status: live.data().status === "archived" ? "archived" : next.status });
+    await batch.commit();
     setFeedback("Member removed.");
     await loadGroupDetail(groupId);
     render();

@@ -59,4 +59,14 @@ describe("My groups membership list", () => {
     assert.match(ui, /repair-member/);
     assert.match(ui, /clearStaleEnrollFeedback/);
   });
+
+  it("removes a host member and that membership in one batch so self-repair cannot restore them", () => {
+    const ui = readRepo("js/groups-ui.js");
+    assert.match(ui, /writeBatch/);
+    assert.match(ui, /groups", groupId, "members", uid/);
+    assert.match(ui, /users", uid, "memberships", groupId/);
+    assert.doesNotMatch(ui, /deleteDoc\(fb\.firestoreMod\.doc\(fb\.db, "users", uid, "memberships", groupId\)\)/);
+    assert.match(readRepo("docs/governance.md"), /one batched write/);
+    assert.match(readRepo("firestore.rules"), /canPostToChatGroup/);
+  });
 });

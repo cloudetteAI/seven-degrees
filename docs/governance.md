@@ -8,7 +8,11 @@ The Hub stores only `weeklyPlanEmail` (bool, default off) and `weeklyPlanEmailUp
 
 ## Host chat post emails
 
-Group hosts can turn on `chatPostEmail` on their own `users/{uid}/memberships/{groupId}` doc. The switch is on by default when the field is missing. Only that host can read or write the field. The web client does not send mail, and this Spark project has no Cloud Functions. An outside scheduled job may send the host a notification email with the group name, the number of new Chat Room posts, and a link back to the chat. The message text and poster names are not included. Hosts can turn the switch off. Chat Room posts and replies store a server `createdAt`, and new posts also store `groupId`, so that job can query messages since time T for one group.
+Group hosts can turn on `chatPostEmail` on their own `users/{uid}/memberships/{groupId}` doc. The switch is on by default when the field is missing. Only that host can read or write the field. The web client does not send mail, and this Spark project has no Cloud Functions. An outside scheduled job may send the host a notification email with the group name, the number of new Chat Room posts, and a link back to the chat. The message text and poster names are not included. Hosts can turn the switch off. Chat Room posts and replies store a server `createdAt`, and new posts also store `groupId`, so that job can query messages since time T for one group. Rules allow that `groupId` only when the poster has a member doc at `groups/{groupId}/members/{uid}`, or the poster is that group's host. Chat Room paths are course-scoped, so there is no group id in the path to match.
+
+## Host member removal
+
+When a host removes a member, the client deletes `groups/{gid}/members/{uid}` and `users/{uid}/memberships/{gid}` in one batched write, and updates the group count in that same batch. Rules already let the host delete that member's membership for that group only. A host cannot use that host path to delete someone else's membership in a different group. Deleting both docs stops self-repair from putting a removed person back into the group.
 
 ## Edited messages
 

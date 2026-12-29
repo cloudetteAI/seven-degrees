@@ -50,6 +50,8 @@ service cloud.firestore {
     //   optional title, topic, week, courseTag, groupId, updatedAt, editedAt
     //   courseTag: general | course-1 | course-2 | course-3 | course-4 | course-5
     //   groupId lets an outside job query Chat Room posts for one group since time T
+    //   groupId must be a group the poster belongs to, or a group they host
+    //   Chat Room paths are course-scoped, so there is no group id in the path to match
     //
     // courses/{courseId}/helpBoard/{questionId}/replies/{replyId}
     //   uid, nickname, avatar, accentColor, text, createdAt
@@ -617,6 +619,11 @@ service cloud.firestore {
       return !('groupId' in request.resource.data) || validGroupId(request.resource.data.groupId);
     }
 
+    function canPostToChatGroup(groupId) {
+      return validGroupId(groupId)
+        && (isGroupMember(groupId) || isGroupHost(groupId));
+    }
+
     function isValidHelpQuestion() {
       return noPrivateIdentity()
         && request.resource.data.keys().hasOnly(['uid', 'nickname', 'avatar', 'accentColor', 'title', 'topic', 'week', 'courseTag', 'groupId', 'text', 'createdAt', 'updatedAt', 'editedAt'])
@@ -687,7 +694,10 @@ service cloud.firestore {
           );
         allow delete: if (signedIn() && request.auth.uid == userId)
           || isSuperAdmin()
-          || isGroupHost(groupId);
+          || (
+            isGroupHost(groupId)
+            && userId != request.auth.uid
+          );
       }
 
       match /certs/{certId} {
@@ -778,7 +788,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && isValidHelpQuestion()
         && request.resource.data.createdAt == request.time
-        && validGroupId(request.resource.data.groupId)
+        && canPostToChatGroup(request.resource.data.groupId)
         && !('updatedAt' in request.resource.data)
         && !('editedAt' in request.resource.data);
       allow update: if isAuthorTextEdit()
@@ -791,7 +801,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && isValidHelpReply()
           && request.resource.data.createdAt == request.time
-          && validGroupId(request.resource.data.groupId)
+          && canPostToChatGroup(request.resource.data.groupId)
           && !('updatedAt' in request.resource.data)
           && !('editedAt' in request.resource.data);
         allow update: if isAuthorTextEdit()

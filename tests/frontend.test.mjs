@@ -338,26 +338,26 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261229g",
-      "js/redirect.js?v=20261229g",
-      "js/firebase-init.js?v=20261229g",
-      "js/cyborg-avatar.js?v=20261229g",
-      "js/drawer-swipe.js?v=20261229g",
-      "js/sidebar-collapse.js?v=20261229g",
-      "js/course-official-link.js?v=20261229g",
-      "js/hub-pages.js?v=20261229g",
-      "js/cert-catalog.js?v=20261229g",
-      "js/groups.js?v=20261229g",
-      "js/my-groups.js?v=20261229g",
-      "js/groups-ui.js?v=20261229g",
-      "js/next-milestone.js?v=20261229g",
-      "js/milestone-ui.js?v=20261229g",
-      "app.js?v=20261229g"
+      "styles.css?v=20261229h",
+      "js/redirect.js?v=20261229h",
+      "js/firebase-init.js?v=20261229h",
+      "js/cyborg-avatar.js?v=20261229h",
+      "js/drawer-swipe.js?v=20261229h",
+      "js/sidebar-collapse.js?v=20261229h",
+      "js/course-official-link.js?v=20261229h",
+      "js/hub-pages.js?v=20261229h",
+      "js/cert-catalog.js?v=20261229h",
+      "js/groups.js?v=20261229h",
+      "js/my-groups.js?v=20261229h",
+      "js/groups-ui.js?v=20261229h",
+      "js/next-milestone.js?v=20261229h",
+      "js/milestone-ui.js?v=20261229h",
+      "app.js?v=20261229h"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261229g/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261229g/);
+    assert.match(privacy, /styles\.css\?v=20261229h/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229h/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
