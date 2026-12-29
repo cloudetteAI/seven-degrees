@@ -410,8 +410,6 @@
     var badges = badgeRow(snap.certs || certsCache);
     if (badges) card.appendChild(badges);
 
-    if (model.state === "finish-next") renderNextClasses(card, model, snap);
-
     var actions = el("div", { className: "milestone-actions" });
     if (model.primaryAction === "start" && model.step && model.step.url) {
       actions.appendChild(el("a", {
@@ -456,6 +454,7 @@
       }));
     }
     card.appendChild(actions);
+    if (model.state === "finish-next") renderNextClasses(card, model, snap);
     host.appendChild(card);
 
     renderSheet(model, snap);
