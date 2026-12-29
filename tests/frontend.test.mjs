@@ -331,23 +331,23 @@ describe("7 Degrees Firebase frontend", () => {
     const privacy = read("privacy.html");
     const hosting = JSON.parse(read("firebase.json"));
     [
-      "styles.css?v=20261229b",
-      "js/redirect.js?v=20261229b",
-      "js/firebase-init.js?v=20261229b",
-      "js/cyborg-avatar.js?v=20261229b",
-      "js/drawer-swipe.js?v=20261229b",
-      "js/hub-pages.js?v=20261229b",
-      "js/cert-catalog.js?v=20261229b",
-      "js/groups.js?v=20261229b",
-      "js/groups-ui.js?v=20261229b",
-      "js/next-milestone.js?v=20261229b",
-      "js/milestone-ui.js?v=20261229b",
-      "app.js?v=20261229b"
+      "styles.css?v=20261229c",
+      "js/redirect.js?v=20261229c",
+      "js/firebase-init.js?v=20261229c",
+      "js/cyborg-avatar.js?v=20261229c",
+      "js/drawer-swipe.js?v=20261229c",
+      "js/hub-pages.js?v=20261229c",
+      "js/cert-catalog.js?v=20261229c",
+      "js/groups.js?v=20261229c",
+      "js/groups-ui.js?v=20261229c",
+      "js/next-milestone.js?v=20261229c",
+      "js/milestone-ui.js?v=20261229c",
+      "app.js?v=20261229c"
     ].forEach((asset) => {
       assert.match(html, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     });
-    assert.match(privacy, /styles\.css\?v=20261229b/);
-    assert.match(privacy, /js\/redirect\.js\?v=20261229b/);
+    assert.match(privacy, /styles\.css\?v=20261229c/);
+    assert.match(privacy, /js\/redirect\.js\?v=20261229c/);
     const cacheHeaders = hosting.hosting.headers.filter((entry) =>
       (entry.headers || []).some((header) => header.key === "Cache-Control")
     );
@@ -514,6 +514,32 @@ describe("7 Degrees Firebase frontend", () => {
     assert.match(css, /\.user-menu-dropdown/);
     assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
     assert.match(css, /@media \(max-width: 759px\) \{[\s\S]*\.platform-top[\s\S]*width: 100%/);
+  });
+
+  it("moves Admin console into the profile menu for Super Admin only", () => {
+    const html = read("index.html");
+    const css = read("styles.css");
+    const platform = read("js/platform.js");
+    const groupsUi = read("js/groups-ui.js");
+    assert.doesNotMatch(html, /data-admin-nav/);
+    assert.doesNotMatch(html, /href="admin\.html"/);
+    assert.doesNotMatch(html, />Admin</);
+    assert.match(html, /data-app-nav="home"/);
+    assert.match(html, /data-app-nav="hub"/);
+    assert.match(html, /data-app-nav="groups"/);
+    assert.match(html, /data-app-nav="manage"/);
+    assert.match(platform, /href: "admin\.html"/);
+    assert.match(platform, /text: "Admin console"/);
+    assert.match(platform, /if \(state\.isModerator === true\) menuItems\.push\(adminConsoleMenuItem\(\)\)/);
+    assert.match(platform, /if \(state\.session\) menuItems\.push\(betaTesterSwitchNode\(\)\);\s*if \(state\.isModerator === true\) menuItems\.push\(adminConsoleMenuItem\(\)\);/);
+    assert.match(platform, /adminConsoleMenuItem\(\)[\s\S]*text: "Sign out"/);
+    assert.match(platform, /user-menu-admin-icon/);
+    assert.match(css, /\.user-menu-item \{[\s\S]*min-height: 44px/);
+    assert.match(css, /\.user-menu-admin-icon/);
+    assert.doesNotMatch(groupsUi, /data-admin-nav/);
+    assert.doesNotMatch(css, /data-admin-nav/);
+    assert.match(read("admin.html"), /<h1>Admin console<\/h1>/);
+    assert.match(read("firestore.rules"), /function isSuperAdmin\(\)/);
   });
 
   it("makes Home an explore page and Hub the selected study group", () => {

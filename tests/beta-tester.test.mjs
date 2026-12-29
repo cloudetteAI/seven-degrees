@@ -47,6 +47,7 @@ describe("Beta tester opt-in", () => {
     assert.match(platform, /saveBetaTester\(next\)/);
     assert.match(platform, /syncBetaTesterSwitch\(\)/);
     assert.match(platform, /if \(state\.session\) menuItems\.push\(betaTesterSwitchNode\(\)\)/);
+    assert.match(platform, /if \(state\.isModerator === true\) menuItems\.push\(adminConsoleMenuItem\(\)\)/);
     assert.doesNotMatch(platform, /open-beta-tester/);
     assert.doesNotMatch(platform, /beta-tester-dialog/);
     assert.match(platform, /betaTesterSince/);

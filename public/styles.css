@@ -1556,7 +1556,10 @@ body.is-hub .group-switcher {
 }
 
 .user-menu-item {
-  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   padding: 8px 12px;
   border: 0;
   border-radius: 10px;
@@ -1564,12 +1567,30 @@ body.is-hub .group-switcher {
   color: #1c2430;
   text-align: left;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .user-menu-item:hover,
 .user-menu-item:focus-visible {
   background: #f3e2b0;
+}
+
+.user-menu-admin-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.user-menu-admin-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .user-menu-beta {
@@ -3515,8 +3536,7 @@ body.is-hub .hub-nav {
   gap: 12px;
 }
 
-.nav-btn[hidden],
-[data-admin-nav][hidden] {
+.nav-btn[hidden] {
   display: none !important;
 }
 
