@@ -1697,6 +1697,32 @@
     rootNode.appendChild(el("h1", { text: group.name }));
     rootNode.appendChild(el("p", { className: "hero-lead", text: certName(group.certId) + " · Starts " + formatStartDate(group.startDate) }));
     rootNode.appendChild(occupancyNode(group));
+    var commit = el("section", { className: "card commit-card", "data-commit-root": true });
+    var prompt = el("div", { "data-commit-prompt": true }, [
+      el("h2", { text: "Do you want to commit?" }),
+      el("p", { className: "section-copy", text: "Yes, I'm in enrolls you in this study group with your Google account. No extra email is stored." }),
+      el("div", { className: "pace-choices", "data-commit-paces": true, role: "group", "aria-label": "Study pace for this group" }),
+      el("div", { className: "commit-actions" }, [
+        el("button", { type: "button", className: "btn btn-primary", "data-commit-action": "yes", text: "Yes, I'm in" }),
+        el("button", { type: "button", className: "btn btn-ghost", "data-commit-action": "not-yet", text: "Not yet" })
+      ]),
+      el("p", { className: "invite-feedback", "data-commit-feedback": true, role: "status" })
+    ]);
+    var done = el("div", { "data-commit-done": true, hidden: true }, [
+      el("h2", { text: "You're committed!" }),
+      el("p", { className: "section-copy", "data-commit-done-copy": true, text: "Your study plan is ready." }),
+      el("div", { className: "commit-actions" }, [
+        el("a", { className: "btn btn-primary", "data-commit-mailto": true, href: "mailto:", text: "Open study plan email" }),
+        el("button", { type: "button", className: "btn btn-ghost", "data-pace-action": "download-txt", text: "Download plan" }),
+        el("button", { type: "button", className: "btn btn-ghost", "data-pace-action": "download-ics", text: "Add to calendar" }),
+        el("button", { type: "button", className: "btn btn-ghost", "data-commit-action": "leave", "data-commit-leave": true, text: "Leave group" })
+      ])
+    ]);
+    commit.appendChild(prompt);
+    commit.appendChild(el("form", { "data-commit-form": true, hidden: true }));
+    commit.appendChild(done);
+    commit.appendChild(el("p", { className: "section-copy", "data-commit-note": true, hidden: true, text: "No pressure — browse anytime." }));
+    rootNode.appendChild(commit);
     var paces = cat.pacesForCert(group.certId);
     if (!state.selectedPace) state.selectedPace = cat.defaultPace(group.certId);
     var paceRow = el("div", { className: "pace-choices", role: "group", "aria-label": "Study pace" });
@@ -1749,6 +1775,7 @@
     }
     rootNode.appendChild(el("p", { className: "privacy-note", text: "Practice Pre-Test, Flashcards, Chat Room, and the progress board stay on the Group #1 Generative AI Leader hub. Switch back to Group #1 for those tools." }));
     rootNode.appendChild(el("p", { className: "invite-feedback", "data-groups-feedback": true, role: "status", text: state.feedback }));
+    if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") root.StudyPace.syncCommit();
   }
 
   function renderHubSpace() {
