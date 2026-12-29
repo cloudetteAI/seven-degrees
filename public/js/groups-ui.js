@@ -214,7 +214,7 @@
       hostUid: "preview-host",
       hostDisplayName: "Host",
       visibility: "public",
-      inviteCode: "PREVIEW02",
+      inviteCode: "PREVIEW02A",
       maxMembers: 8,
       memberCount: 6,
       startDate: "2027-01-12",
@@ -236,7 +236,7 @@
       hostUid: "preview-host-2",
       hostDisplayName: "Nia",
       visibility: "public",
-      inviteCode: "PREVIEW03",
+      inviteCode: "PREVIEW03A",
       maxMembers: 4,
       memberCount: 4,
       startDate: "2027-02-02",
@@ -582,16 +582,18 @@
 
   async function resolveInvite(groupId, code) {
     var api = groupsApi();
-    if (!api.validInviteCode(code) && code !== "FLAGSHIP01") return null;
     if (previewMode()) {
       var preview = (state.groups || []).concat(state.myGroups || []).filter(function (group) {
-        return (!groupId || group.id === groupId) && (!code || group.inviteCode === code || api.validInviteCode(code));
+        if (groupId && group.id === groupId) return true;
+        if (code && group.inviteCode === code) return true;
+        return false;
       })[0];
       if (preview) return preview;
       var flagship = api.flagshipPreview("Host");
-      if ((!groupId || groupId === flagship.id) && (code === flagship.inviteCode || api.validInviteCode(code))) return flagship;
+      if ((!groupId || groupId === flagship.id) && (!code || code === flagship.inviteCode)) return flagship;
       return null;
     }
+    if (!api.validInviteCode(code) && code !== "FLAGSHIP01") return null;
     var fb = firebase();
     var resolvedId = groupId;
     if (code) {
@@ -663,6 +665,7 @@
         state.myGroups = (state.myGroups || []).concat([previewGroup]);
       }
       state.memberships[previewGroup.id] = api.membershipPayload(previewGroup, previewGroup.hostUid === user.uid ? "host" : "member", pace || defaultPaceFor(previewGroup));
+      state.memberships[previewGroup.id].enrolledAt = new Date().toISOString();
       setFeedback("You're enrolled.");
       render();
       if (root.StudyPace && typeof root.StudyPace.syncCommit === "function") root.StudyPace.syncCommit();
